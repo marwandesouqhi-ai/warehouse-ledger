@@ -8,9 +8,9 @@ import {
     EyeOff,
     KeyRound,
     Lock,
-    Mail,
     RefreshCw,
     Search,
+    Mail,
     Send,
     ShieldAlert,
     ShieldCheck,
@@ -28,6 +28,7 @@ import { supabase, checkIsSystemAdmin } from '../lib/supabase'
 import { logAuditEvent } from '../lib/auditLogger'
 import { AccessibleDialog } from '../components/AccessibleDialog'
 import AccessMatrixEditor from '../components/AccessMatrixEditor'
+import type { AccessMatrix } from '../lib/permissions'
 import {
     isProtectedUsername,
     canDeleteUser,
@@ -37,14 +38,13 @@ import {
     ASSIGNABLE_ROLES,
     ROLE_LABELS,
     PERMISSION_LABELS,
-    type AccessMatrix,
     type Permission,
     type EffectiveRole,
 } from '../lib/permissions'
 import {
     deleteUserPermanently,
     isLastActiveSystemAdmin,
-    loadLocalUsers,
+
     saveUserToCloud,
     syncUsersWithCloud,
     updateLocalUser,
@@ -61,6 +61,7 @@ import {
     type IdentityConsistencyReport,
 } from '../lib/registrationService'
 import { formatEmployeeId } from '../lib/employeeIdentity'
+import { notify } from '../lib/dialogs'
 
 type UsersPageProps = {
     session?: Session | null
@@ -98,7 +99,7 @@ export default function UsersPage({ session }: UsersPageProps) {
     const [consistencyLoading, setConsistencyLoading] = useState(false)
 
     // Local Users State
-    const [localUsers, setLocalUsers] = useState<LocalUser[]>(loadLocalUsers)
+    const [localUsers, setLocalUsers] = useState<LocalUser[]>([])
     const [userSearchTerm, setUserSearchTerm] = useState('')
 
     // Layer 1: Hide protected System Admin marwan-desouky from all other callers
@@ -133,6 +134,7 @@ export default function UsersPage({ session }: UsersPageProps) {
     const [editRole, setEditRole] = useState<UserRole>('editor')
     const [editDepartment, setEditDepartment] = useState<'المخازن' | 'المشتريات' | 'الإدارة العامة'>('المخازن')
     const [editPermissions, setEditPermissions] = useState<string[]>([])
+    const [editMatrix, setEditMatrix] = useState<AccessMatrix | null>(null)
     const [editPassword, setEditPassword] = useState('')
     const [showEditPassword, setShowEditPassword] = useState(false)
     const [editStatus, setEditStatus] = useState<UserStatus>('active')
@@ -150,24 +152,19 @@ export default function UsersPage({ session }: UsersPageProps) {
     const [pwdModalSaving, setPwdModalSaving] = useState(false)
 
     // Self Password Change State
-    const [selfPassword, setSelfPassword] = useState('')
-    const [selfConfirm, setSelfConfirm] = useState('')
-    const [showSelfPassword, setShowSelfPassword] = useState(false)
     const [selfPasswordSaving, setSelfPasswordSaving] = useState(false)
     const [selfPasswordSuccess, setSelfPasswordSuccess] = useState('')
     const [selfPasswordError, setSelfPasswordError] = useState('')
 
-    async function reloadUsers() {
+    async function reloadUsers(): Promise<boolean> {
         setRequestsLoading(true)
         try {
             const syncedUsers = await syncUsersWithCloud()
-            if (syncedUsers && syncedUsers.length > 0) {
-                setLocalUsers(syncedUsers)
-            } else {
-                setLocalUsers(loadLocalUsers())
-            }
-        } catch {
-            setLocalUsers(loadLocalUsers())
+            setLocalUsers(syncedUsers)
+            return true
+        } catch (err) {
+            setActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'تعذر تحميل المستخدمين من الخادم.' })
+            return false
         } finally {
             setRequestsLoading(false)
         }
@@ -254,7 +251,7 @@ export default function UsersPage({ session }: UsersPageProps) {
 
     function handleOpenEdit(user: LocalUser) {
         if (isProtectedUsername(user.username) && !isCallerProtected) {
-            alert('غير مصرح: بيانات وهوية حساب مدير النظام الرئيسي محمية بالكامل ولا يمكن تعديلها إلا من قِبل صاحبه.')
+            notify('غير مصرح: بيانات وهوية حساب مدير النظام الرئيسي محمية بالكامل ولا يمكن تعديلها إلا من قِبل صاحبه.')
             return
         }
         setEditingUser(user)
@@ -262,6 +259,7 @@ export default function UsersPage({ session }: UsersPageProps) {
         setEditRole(user.role)
         setEditDepartment((user.department as any) || (user.role.startsWith('procurement') ? 'المشتريات' : 'المخازن'))
         setEditPermissions(user.permissions || [])
+        setEditMatrix(user.accessMatrix ?? null)
         setEditPassword('')
         setEditStatus(user.status)
         setEditError('')
@@ -285,8 +283,8 @@ export default function UsersPage({ session }: UsersPageProps) {
         try {
             // 1. If password was provided, sync to Supabase Auth via admin-users Edge Function
             if (editPassword && editPassword.trim().length > 0) {
-                if (editPassword.length < 6) {
-                    setEditError('كلمة المرور الجديدة يجب ألا تقل عن 6 أحرف أو أرقام للأمان.')
+                if (editPassword.length < 10 || editPassword.length > 128) {
+                    setEditError('كلمة المرور الجديدة يجب أن تتكون من 10 إلى 128 حرفاً.')
                     return
                 }
                 if (supabase && (isSystemAdmin || session)) {
@@ -308,7 +306,9 @@ export default function UsersPage({ session }: UsersPageProps) {
             // 2. Sync role and permissions to Supabase Auth
             if (supabase && (isSystemAdmin || session)) {
                 try {
-                    await supabase.functions.invoke('admin-users', {
+                    const matrixChanged = isSystemAdmin
+                        && JSON.stringify(editMatrix) !== JSON.stringify(editingUser.accessMatrix ?? null)
+                    const { data: updData, error: updErr } = await supabase.functions.invoke('admin-users', {
                         body: {
                             action: 'update_user',
                             userId: editingUser.id,
@@ -317,9 +317,14 @@ export default function UsersPage({ session }: UsersPageProps) {
                             role: editRole,
                             department: editDepartment,
                             permissions: editPermissions,
+                            ...(matrixChanged ? { accessMatrix: editMatrix } : {}),
                         },
                     })
+                    if (matrixChanged && (updErr || !updData?.success)) {
+                        throw new Error(updData?.error || updErr?.message || 'تعذر حفظ صلاحيات الصفحات والإجراءات.')
+                    }
                 } catch (edgeCatch) {
+                    if (edgeCatch instanceof Error && edgeCatch.message.includes('صلاحيات الصفحات')) throw edgeCatch
                     console.warn('admin-users update_user fallback:', edgeCatch)
                 }
             }
@@ -329,6 +334,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                 role: editRole,
                 department: editDepartment,
                 permissions: editPermissions,
+                ...(isSystemAdmin ? { accessMatrix: editMatrix } : {}),
                 status: editStatus,
                 ...(editPassword ? { password: editPassword } : {}),
             })
@@ -412,7 +418,7 @@ export default function UsersPage({ session }: UsersPageProps) {
 
     async function handleSetStatus(user: LocalUser, newStatus: 'active' | 'suspended') {
         if (isProtectedUsername(user.username)) {
-            alert('غير مصرح: حساب مدير النظام الرئيسي محمي ولا يمكن تعليقه.')
+            notify('غير مصرح: حساب مدير النظام الرئيسي محمي ولا يمكن تعليقه.')
             return
         }
         setIsActionLoading(true)
@@ -446,18 +452,28 @@ export default function UsersPage({ session }: UsersPageProps) {
     async function handleDelete(user: LocalUser) {
         const check = canDeleteUser(user.username)
         if (!check.allowed) {
-            alert(check.reason || 'غير مصرح بحذف هذا المستخدم.')
+            notify(check.reason || 'غير مصرح بحذف هذا المستخدم.')
             return
         }
         setIsActionLoading(true)
         setActionFeedback(null)
         try {
-            await deleteUserPermanently(user.id)
-            reloadUsers()
-            setActionFeedback({
-                message: `تم حذف المستخدم "${user.username}" نهائياً من قاعدة البيانات ونظام المصادقة.`,
-                type: 'success',
-            })
+            await deleteUserPermanently(user.id, user)
+            // The server confirmed the deletion: drop the row right away so the list never shows a deleted account,
+            // even if the follow-up refresh fails.
+            setLocalUsers((current) => current.filter(
+                (u) => u.id !== user.id && u.username.toLowerCase() !== user.username.toLowerCase(),
+            ))
+            const refreshed = await reloadUsers()
+            setActionFeedback(refreshed
+                ? {
+                    message: `تم حذف المستخدم "${user.username}" نهائياً من قاعدة البيانات ونظام المصادقة.`,
+                    type: 'success',
+                }
+                : {
+                    message: `تم حذف المستخدم "${user.username}" نهائياً، لكن تعذر تحديث القائمة من الخادم. اضغط «تحديث» للتأكد.`,
+                    type: 'error',
+                })
             setDeletingUser(null)
         } catch (err) {
             setActionFeedback({
@@ -471,7 +487,7 @@ export default function UsersPage({ session }: UsersPageProps) {
 
     function handleOpenChangePassword(user: LocalUser) {
         if (isProtectedUsername(user.username)) {
-            alert('غير مصرح: لا يمكن إعادة تعيين كلمة مرور مدير النظام الرئيسي من هنا. يتم تغييرها حصرياً من قِبل صاحب الحساب من داخل جلسته الشخصية.')
+            notify('غير مصرح: لا يمكن إعادة تعيين كلمة مرور مدير النظام الرئيسي من هنا. يتم تغييرها حصرياً من قِبل صاحب الحساب من داخل جلسته الشخصية.')
             return
         }
         setPwdModalUser(user)
@@ -548,38 +564,25 @@ export default function UsersPage({ session }: UsersPageProps) {
     async function handleSaveSelfPassword() {
         setSelfPasswordError('')
         setSelfPasswordSuccess('')
-        if (!selfPassword) {
-            setSelfPasswordError('يرجى كتابة كلمة المرور الجديدة.')
-            return
-        }
-        if (selfPassword.length < 10) {
-            setSelfPasswordError('كلمة المرور يجب ألا تقل عن 10 أحرف أو أرقام للأمان.')
-            return
-        }
-        if (selfPassword !== selfConfirm) {
-            setSelfPasswordError('كلمة المرور وتأكيدها غير متطابقين.')
+        const email = String(session?.user?.email || '').trim().toLowerCase()
+        if (!email || !email.includes('@')) {
+            setSelfPasswordError('لا يوجد بريد إلكتروني مسجل لحسابك.')
             return
         }
 
         setSelfPasswordSaving(true)
         try {
-            if (supabase && session) {
-                const { error: authErr } = await supabase.auth.updateUser({ password: selfPassword })
-                if (authErr) throw authErr
-            }
-
-            setSelfPasswordSuccess('تم حفظ وتحديث كلمة المرور الجديدة لحسابك بنجاح!')
+            const res = await sendPasswordRecovery({ email })
+            if (!res.success) throw new Error(res.error || res.message)
+            setSelfPasswordSuccess(`تم إرسال رابط تغيير كلمة المرور إلى ${email}. الرابط صالح لمدة 15 دقيقة.`)
             void logAuditEvent({
-                action: `تغيير كلمة المرور الشخصية للمستخدم الحالي`,
+                action: `طلب تغيير كلمة المرور الشخصية عبر البريد`,
                 entity_type: 'user',
                 details: { username: activeUserEmail },
                 user: currentSession?.user,
             })
-            setSelfPassword('')
-            setSelfConfirm('')
-            reloadUsers()
         } catch (err) {
-            setSelfPasswordError(err instanceof Error ? err.message : 'تعذر تحديث كلمة المرور.')
+            setSelfPasswordError(err instanceof Error ? err.message : 'تعذر إرسال رابط تغيير كلمة المرور.')
         } finally {
             setSelfPasswordSaving(false)
         }
@@ -1008,177 +1011,177 @@ export default function UsersPage({ session }: UsersPageProps) {
                     </div>
 
                     <div className="table-responsive">
-                        <table className="custody-table">
-                            <thead>
-                                <tr>
-                                    <th>م</th>
-                                    <th>كود الموظف (Unique ID)</th>
-                                    <th>اسم المستخدم</th>
-                                    <th>الاسم والبريد</th>
-                                    <th>القسم والصلاحية</th>
-                                    <th>حالة الحساب</th>
-                                    <th>تاريخ الإنشاء</th>
-                                    {isSystemAdmin && <th className="actions-header">الإجراءات</th>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredUsers.length === 0 ? (
+                            <table className="custody-table">
+                                <thead>
                                     <tr>
-                                        <td colSpan={isSystemAdmin ? 8 : 7} className="empty-message-cell">
-                                            لا توجد حسابات موظفين مطابقة للبحث أو الفلتر
-                                        </td>
+                                        <th>م</th>
+                                        <th>كود الموظف (Unique ID)</th>
+                                        <th>اسم المستخدم</th>
+                                        <th>الاسم والبريد</th>
+                                        <th>القسم والصلاحية</th>
+                                        <th>حالة الحساب</th>
+                                        <th>تاريخ الإنشاء</th>
+                                        {isSystemAdmin && <th className="actions-header">الإجراءات</th>}
                                     </tr>
-                                ) : (
-                                    filteredUsers.map((user, idx) => (
-                                        <tr key={user.id}>
-                                            <td className="tabular-nums text-muted">{idx + 1}</td>
-                                            <td>
-                                                {user.employeeId ? (
-                                                    <span className="users-unique-id">
-                                                        {formatEmployeeId(user.employeeId)}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-muted">—</span>
-                                                )}
+                                </thead>
+                                <tbody>
+                                    {filteredUsers.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={isSystemAdmin ? 8 : 7} className="empty-message-cell">
+                                                لا توجد حسابات موظفين مطابقة للبحث أو الفلتر
                                             </td>
-                                            <td>
-                                                <strong className="user-username-label">
-                                                    {user.username}
-                                                </strong>
-                                                {(user.username === currentSession?.user?.email || user.username === activeUserEmail) && (
-                                                    <span className="badge badge--info self-badge">
-                                                        أنت
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <div className="user-name-email-wrap">
-                                                    <span className="user-fullname">{user.displayName || '—'}</span>
-                                                    {user.email && (
-                                                        <span className="user-email-text">
-                                                            {user.email}
+                                        </tr>
+                                    ) : (
+                                        filteredUsers.map((user, idx) => (
+                                            <tr key={user.id}>
+                                                <td className="tabular-nums text-muted">{idx + 1}</td>
+                                                <td>
+                                                    {user.employeeId ? (
+                                                        <span className="users-unique-id">
+                                                            {formatEmployeeId(user.employeeId)}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-muted">—</span>
+                                                    )}
+                                                </td>
+                                                <td>
+                                                    <strong className="user-username-label">
+                                                        {user.username}
+                                                    </strong>
+                                                    {(user.username === currentSession?.user?.email || user.username === activeUserEmail) && (
+                                                        <span className="badge badge--info self-badge">
+                                                            أنت
                                                         </span>
                                                     )}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div className="user-dept-role-wrap">
-                                                    <span className="users-dept-chip">
-                                                        {user.department || 'المخازن'}
-                                                    </span>
-                                                    <span className="users-role-chip">
-                                                        {ROLE_LABELS[user.role as EffectiveRole] || user.role}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <span className={`badge ${user.status === 'active' ? 'badge--ok' : user.status === 'suspended' ? 'badge--bad' : 'badge--warn'}`}>
-                                                    {user.status === 'active'
-                                                        ? 'نشط مفعل'
-                                                        : user.status === 'suspended'
-                                                            ? 'موقوف مؤقتاً'
-                                                            : 'بانتظار التفعيل'}
-                                                </span>
-                                            </td>
-                                            <td className="tabular-nums text-muted">
-                                                {user.createdAt ? new Date(user.createdAt).toLocaleDateString('ar-EG') : '—'}
-                                            </td>
-                                            {isSystemAdmin && (
-                                                <td className="actions-cell">
-                                                    <div className="action-buttons-wrap">
-                                                        <button
-                                                            type="button"
-                                                            className="action-icon-btn edit-btn"
-                                                            onClick={() => handleOpenChangePassword(user)}
-                                                            title="تغيير كلمة المرور لهذا المستخدم"
-                                                            aria-label={`تغيير كلمة المرور للمستخدم ${user.username}`}
-                                                        >
-                                                            <KeyRound size={15} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className="action-icon-btn edit-btn"
-                                                            onClick={() => handleOpenEdit(user)}
-                                                            title="تعديل بيانات وصلاحيات المستخدم"
-                                                            aria-label={`تعديل المستخدم ${user.username}`}
-                                                        >
-                                                            <Edit2 size={15} />
-                                                        </button>
-                                                        {user.status === 'pending_activation' && user.email && (
-                                                            <button
-                                                                type="button"
-                                                                className="action-icon-btn"
-                                                                onClick={() => void handleResendUserInvite(user)}
-                                                                disabled={isActionLoading}
-                                                                title="إعادة إرسال رابط دعوة التفعيل إلى البريد الإلكتروني"
-                                                                aria-label={`إعادة إرسال الدعوة للمستخدم ${user.email}`}
-                                                            >
-                                                                <Mail size={15} />
-                                                            </button>
-                                                        )}
-                                                        {user.email && user.status === 'active' && (
-                                                            <button
-                                                                type="button"
-                                                                className="action-icon-btn"
-                                                                onClick={async () => {
-                                                                    try {
-                                                                        const res = await sendPasswordRecovery({ email: user.email, userId: user.id })
-                                                                        setActionFeedback({ message: res.message, type: res.success ? 'success' : 'error' })
-                                                                    } catch {
-                                                                        setActionFeedback({ message: 'تعذر إرسال رابط استعادة كلمة المرور', type: 'error' })
-                                                                    }
-                                                                }}
-                                                                title="إرسال رابط تعيين أو استعادة كلمة المرور للبريد الإلكتروني"
-                                                                aria-label={`إرسال رابط تعيين كلمة المرور للمستخدم ${user.username}`}
-                                                            >
-                                                                <Send size={15} />
-                                                            </button>
-                                                        )}
-                                                        {!isProtectedUsername(user.username) && (
-                                                            <button
-                                                                type="button"
-                                                                className={`action-icon-btn ${user.status === 'suspended' ? 'text-ok' : 'text-warn'}`}
-                                                                onClick={() => {
-                                                                    if (user.status === 'suspended') {
-                                                                        void handleSetStatus(user, 'active')
-                                                                    } else {
-                                                                        setSuspendingUser(user)
-                                                                    }
-                                                                }}
-                                                                title={user.status === 'suspended' ? 'إعادة تنشيط الحساب' : 'تعليق وإيقاف الحساب'}
-                                                                aria-label={user.status === 'suspended' ? `إعادة تنشيط حساب ${user.username}` : `تعليق حساب ${user.username}`}
-                                                            >
-                                                                {user.status === 'suspended' ? <UserCheck size={15} /> : <UserX size={15} />}
-                                                            </button>
-                                                        )}
-                                                        {!isLastActiveSystemAdmin(user.id, localUsers) && !isProtectedUsername(user.username) && user.username.toLowerCase() !== 'admin' ? (
-                                                            <button
-                                                                type="button"
-                                                                className="action-icon-btn delete-btn"
-                                                                onClick={() => setDeletingUser(user)}
-                                                                title="حذف المستخدم"
-                                                                aria-label={`حذف المستخدم ${user.username}`}
-                                                            >
-                                                                <Trash2 size={15} />
-                                                            </button>
-                                                        ) : (
-                                                            <span
-                                                                className="users-protected-badge"
-                                                                title="حساب محمي بشكل دائم ضد الحذف"
-                                                            >
-                                                                <ShieldCheck size={16} />
+                                                </td>
+                                                <td>
+                                                    <div className="user-name-email-wrap">
+                                                        <span className="user-fullname">{user.displayName || '—'}</span>
+                                                        {user.email && (
+                                                            <span className="user-email-text">
+                                                                {user.email}
                                                             </span>
                                                         )}
                                                     </div>
                                                 </td>
-                                            )}
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
+                                                <td>
+                                                    <div className="user-dept-role-wrap">
+                                                        <span className="users-dept-chip">
+                                                            {user.department || 'المخازن'}
+                                                        </span>
+                                                        <span className="users-role-chip">
+                                                            {ROLE_LABELS[user.role as EffectiveRole] || user.role}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span className={`badge ${user.status === 'active' ? 'badge--ok' : user.status === 'suspended' ? 'badge--bad' : 'badge--warn'}`}>
+                                                        {user.status === 'active'
+                                                            ? 'نشط مفعل'
+                                                            : user.status === 'suspended'
+                                                                ? 'موقوف مؤقتاً'
+                                                                : 'بانتظار التفعيل'}
+                                                    </span>
+                                                </td>
+                                                <td className="tabular-nums text-muted">
+                                                    {user.createdAt ? new Date(user.createdAt).toLocaleDateString('ar-EG') : '—'}
+                                                </td>
+                                                {isSystemAdmin && (
+                                                    <td className="actions-cell">
+                                                        <div className="action-buttons-wrap">
+                                                            <button
+                                                                type="button"
+                                                                className="action-icon-btn edit-btn"
+                                                                onClick={() => handleOpenChangePassword(user)}
+                                                                title="تغيير كلمة المرور لهذا المستخدم"
+                                                                aria-label={`تغيير كلمة المرور للمستخدم ${user.username}`}
+                                                            >
+                                                                <KeyRound size={15} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="action-icon-btn edit-btn"
+                                                                onClick={() => handleOpenEdit(user)}
+                                                                title="تعديل بيانات وصلاحيات المستخدم"
+                                                                aria-label={`تعديل المستخدم ${user.username}`}
+                                                            >
+                                                                <Edit2 size={15} />
+                                                            </button>
+                                                            {user.status === 'pending_activation' && user.email && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="action-icon-btn"
+                                                                    onClick={() => void handleResendUserInvite(user)}
+                                                                    disabled={isActionLoading}
+                                                                    title="إعادة إرسال رابط دعوة التفعيل إلى البريد الإلكتروني"
+                                                                    aria-label={`إعادة إرسال الدعوة للمستخدم ${user.email}`}
+                                                                >
+                                                                    <Mail size={15} />
+                                                                </button>
+                                                            )}
+                                                            {user.email && user.status === 'active' && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="action-icon-btn"
+                                                                    onClick={async () => {
+                                                                        try {
+                                                                            const res = await sendPasswordRecovery({ email: user.email, userId: user.id })
+                                                                            setActionFeedback({ message: res.message, type: res.success ? 'success' : 'error' })
+                                                                        } catch {
+                                                                            setActionFeedback({ message: 'تعذر إرسال رابط استعادة كلمة المرور', type: 'error' })
+                                                                        }
+                                                                    }}
+                                                                    title="إرسال رابط تعيين أو استعادة كلمة المرور للبريد الإلكتروني"
+                                                                    aria-label={`إرسال رابط تعيين كلمة المرور للمستخدم ${user.username}`}
+                                                                >
+                                                                    <Send size={15} />
+                                                                </button>
+                                                            )}
+                                                            {!isProtectedUsername(user.username) && (
+                                                                <button
+                                                                    type="button"
+                                                                    className={`action-icon-btn ${user.status === 'suspended' ? 'text-ok' : 'text-warn'}`}
+                                                                    onClick={() => {
+                                                                        if (user.status === 'suspended') {
+                                                                            void handleSetStatus(user, 'active')
+                                                                        } else {
+                                                                            setSuspendingUser(user)
+                                                                        }
+                                                                    }}
+                                                                    title={user.status === 'suspended' ? 'إعادة تنشيط الحساب' : 'تعليق وإيقاف الحساب'}
+                                                                    aria-label={user.status === 'suspended' ? `إعادة تنشيط حساب ${user.username}` : `تعليق حساب ${user.username}`}
+                                                                >
+                                                                    {user.status === 'suspended' ? <UserCheck size={15} /> : <UserX size={15} />}
+                                                                </button>
+                                                            )}
+                                                            {!isLastActiveSystemAdmin(user.id, localUsers) && !isProtectedUsername(user.username) && user.username.toLowerCase() !== 'admin' ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="action-icon-btn delete-btn"
+                                                                    onClick={() => setDeletingUser(user)}
+                                                                    title="حذف المستخدم"
+                                                                    aria-label={`حذف المستخدم ${user.username}`}
+                                                                >
+                                                                    <Trash2 size={15} />
+                                                                </button>
+                                                            ) : (
+                                                                <span
+                                                                    className="users-protected-badge"
+                                                                    title="حساب محمي بشكل دائم ضد الحذف"
+                                                                >
+                                                                    <ShieldCheck size={16} />
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                </div>
             )}
 
             {/* Tab 4: Current User Password Change & Security Section */}
@@ -1216,50 +1219,19 @@ export default function UsersPage({ session }: UsersPageProps) {
                     </div>
 
                     <div className="users-security-box">
-                        <div className="form-grid-2col">
-                            <label className="user-field-group">
-                                <span>كلمة المرور الجديدة <span className="req-star">*</span></span>
-                                <div className="users-input-wrapper">
-                                    <input
-                                        type={showSelfPassword ? 'text' : 'password'}
-                                        value={selfPassword}
-                                        onChange={(e) => setSelfPassword(e.target.value)}
-                                        placeholder="أدخل كلمة المرور الجديدة"
-                                        className="user-field-input input-with-end-padding"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowSelfPassword(!showSelfPassword)}
-                                        className="users-pw-toggle-btn"
-                                        title={showSelfPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                                        aria-label={showSelfPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                                    >
-                                        {showSelfPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                    </button>
-                                </div>
-                            </label>
-
-                            <label className="user-field-group">
-                                <span>تأكيد كلمة المرور <span className="req-star">*</span></span>
-                                <input
-                                    type={showSelfPassword ? 'text' : 'password'}
-                                    value={selfConfirm}
-                                    onChange={(e) => setSelfConfirm(e.target.value)}
-                                    placeholder="أعد كتابة كلمة المرور"
-                                    className="user-field-input"
-                                />
-                            </label>
-                        </div>
+                        <p className="font-sm text-muted">
+                            لأمان حسابك، يتم تغيير كلمة المرور عبر رابط يُرسل إلى بريدك الإلكتروني المسجل{session?.user?.email ? ` (${session.user.email})` : ''}.
+                        </p>
 
                         <div className="users-btn-submit-row">
                             <button
                                 type="button"
                                 className="primary-btn"
                                 onClick={handleSaveSelfPassword}
-                                disabled={selfPasswordSaving || !selfPassword}
+                                disabled={selfPasswordSaving}
                             >
                                 <Lock size={16} />
-                                {selfPasswordSaving ? 'جارٍ الحفظ...' : 'تحديث كلمة المرور الآن'}
+                                {selfPasswordSaving ? 'جارٍ الإرسال...' : 'إرسال رابط تغيير كلمة المرور'}
                             </button>
                         </div>
                     </div>
@@ -1301,113 +1273,117 @@ export default function UsersPage({ session }: UsersPageProps) {
                         </button>
                     </div>
 
-                    <div className="modal-body">
-                        <form onSubmit={handleSaveEdit} className="form-label-block">
-                            <label className="form-label-block">
-                                الاسم الكامل / الصفة
-                                <input
-                                    type="text"
-                                    value={editDisplayName}
-                                    onChange={(e) => setEditDisplayName(e.target.value)}
-                                    className="form-input-themed"
-                                />
-                            </label>
-
-                            <label className="form-label-block">
-                                الصلاحية {editingUser && isLastActiveSystemAdmin(editingUser.id, localUsers) && <span className="protect-badge">(آخر مدير نظام نشط محمي ضد خفض الصلاحيات)</span>}
-                                <select
-                                    value={editRole}
-                                    onChange={(e) => setEditRole(e.target.value as UserRole)}
-                                    disabled={editingUser ? isLastActiveSystemAdmin(editingUser.id, localUsers) : false}
-                                    className="form-input-themed"
-                                >
-                                    {ASSIGNABLE_ROLES.map((r) => (
-                                        <option key={r.value} value={r.value}>{r.label}</option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            <label className="form-label-block">
-                                القسم التابع له
-                                <select
-                                    value={editDepartment}
-                                    onChange={(e) => setEditDepartment(e.target.value as any)}
-                                    className="form-input-themed"
-                                >
-                                    <option value="المخازن">المخازن (Warehouse)</option>
-                                    <option value="المشتريات">المشتريات (Procurement)</option>
-                                    <option value="الإدارة العامة">الإدارة العامة (General Admin)</option>
-                                </select>
-                            </label>
-
-                            <div className="info-grid-box">
-                                <span className="font-sm font-semibold block mb-1 text-ink">
-                                    صلاحيات استثنائية إضافية:
-                                </span>
-                                <div className="flex flex-col gap-2">
-                                    {(['view_audit', 'view_settings', 'manage_records'] as Permission[]).map((p) => (
-                                        <label key={p} className="flex items-center gap-1 font-xs cursor-pointer text-ink">
-                                            <input
-                                                type="checkbox"
-                                                checked={editPermissions.includes(p)}
-                                                onChange={(e) => {
-                                                    if (e.target.checked) setEditPermissions([...editPermissions, p])
-                                                    else setEditPermissions(editPermissions.filter(x => x !== p))
-                                                }}
-                                                className="accent-checkbox"
-                                            />
-                                            <span>{PERMISSION_LABELS[p]}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <label className="form-label-block">
-                                تغيير كلمة المرور (اتركه فارغاً للإبقاء على الحالية)
-                                <div className="input-icon-wrapper">
+                        <div className="modal-body">
+                            <form onSubmit={handleSaveEdit} className="form-label-block">
+                                <label className="form-label-block">
+                                    الاسم الكامل / الصفة
                                     <input
-                                        type={showEditPassword ? 'text' : 'password'}
-                                        value={editPassword}
-                                        onChange={(e) => setEditPassword(e.target.value)}
-                                        placeholder="اتركه فارغاً لعدم التغيير"
-                                        className="form-input-themed input-with-end-padding"
+                                        type="text"
+                                        value={editDisplayName}
+                                        onChange={(e) => setEditDisplayName(e.target.value)}
+                                        className="form-input-themed"
                                     />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowEditPassword(!showEditPassword)}
-                                        className="input-action-btn"
-                                        aria-label={showEditPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                                </label>
+
+                                <label className="form-label-block">
+                                    الصلاحية {editingUser && isLastActiveSystemAdmin(editingUser.id, localUsers) && <span className="protect-badge">(آخر مدير نظام نشط محمي ضد خفض الصلاحيات)</span>}
+                                    <select
+                                        value={editRole}
+                                        onChange={(e) => setEditRole(e.target.value as UserRole)}
+                                        disabled={editingUser ? isLastActiveSystemAdmin(editingUser.id, localUsers) : false}
+                                        className="form-input-themed"
                                     >
-                                        {showEditPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        {ASSIGNABLE_ROLES.map((r) => (
+                                            <option key={r.value} value={r.value}>{r.label}</option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <label className="form-label-block">
+                                    القسم التابع له
+                                    <select
+                                        value={editDepartment}
+                                        onChange={(e) => setEditDepartment(e.target.value as any)}
+                                        className="form-input-themed"
+                                    >
+                                        <option value="المخازن">المخازن (Warehouse)</option>
+                                        <option value="المشتريات">المشتريات (Procurement)</option>
+                                        <option value="الإدارة العامة">الإدارة العامة (General Admin)</option>
+                                    </select>
+                                </label>
+
+                                <div className="info-grid-box">
+                                    <span className="font-sm font-semibold block mb-1 text-ink">
+                                        صلاحيات استثنائية إضافية:
+                                    </span>
+                                    <div className="flex flex-col gap-2">
+                                        {(['view_audit', 'view_settings', 'manage_records'] as Permission[]).map((p) => (
+                                            <label key={p} className="flex items-center gap-1 font-xs cursor-pointer text-ink">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={editPermissions.includes(p)}
+                                                    onChange={(e) => {
+                                                        if (e.target.checked) setEditPermissions([...editPermissions, p])
+                                                        else setEditPermissions(editPermissions.filter(x => x !== p))
+                                                    }}
+                                                    className="accent-checkbox"
+                                                />
+                                                <span>{PERMISSION_LABELS[p]}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {isSystemAdmin && !isProtectedUsername(editingUser.username) && (
+                                    <AccessMatrixEditor value={editMatrix} onChange={setEditMatrix} />
+                                )}
+
+                                <label className="form-label-block">
+                                    تغيير كلمة المرور (اتركه فارغاً للإبقاء على الحالية)
+                                    <div className="input-icon-wrapper">
+                                        <input
+                                            type={showEditPassword ? 'text' : 'password'}
+                                            value={editPassword}
+                                            onChange={(e) => setEditPassword(e.target.value)}
+                                            placeholder="اتركه فارغاً لعدم التغيير"
+                                            className="form-input-themed input-with-end-padding"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowEditPassword(!showEditPassword)}
+                                            className="input-action-btn"
+                                            aria-label={showEditPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                                        >
+                                            {showEditPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
+                                </label>
+
+                                <label className="form-label-block">
+                                    حالة الحساب {editingUser && isLastActiveSystemAdmin(editingUser.id, localUsers) && <span className="protect-badge">(نشط دائماً ومحمي ضد التعطيل)</span>}
+                                    <select
+                                        value={editStatus}
+                                        onChange={(e) => setEditStatus(e.target.value as 'active' | 'pending_activation')}
+                                        disabled={editingUser ? isLastActiveSystemAdmin(editingUser.id, localUsers) : false}
+                                        className="form-input-themed"
+                                    >
+                                        <option value="active">مفعل ونشط فوراً (Active)</option>
+                                        <option value="pending_activation">معلق بانتظار التفعيل (Pending)</option>
+                                    </select>
+                                </label>
+
+                                {editError && <div className="inline-message error">{editError}</div>}
+
+                                <div className="form-actions mt-2">
+                                    <button type="button" className="secondary-btn" onClick={() => setEditingUser(null)}>
+                                        إلغاء
+                                    </button>
+                                    <button type="submit" className="primary-btn">
+                                        حفظ التعديلات
                                     </button>
                                 </div>
-                            </label>
-
-                            <label className="form-label-block">
-                                حالة الحساب {editingUser && isLastActiveSystemAdmin(editingUser.id, localUsers) && <span className="protect-badge">(نشط دائماً ومحمي ضد التعطيل)</span>}
-                                <select
-                                    value={editStatus}
-                                    onChange={(e) => setEditStatus(e.target.value as 'active' | 'pending_activation')}
-                                    disabled={editingUser ? isLastActiveSystemAdmin(editingUser.id, localUsers) : false}
-                                    className="form-input-themed"
-                                >
-                                    <option value="active">مفعل ونشط فوراً (Active)</option>
-                                    <option value="pending_activation">معلق بانتظار التفعيل (Pending)</option>
-                                </select>
-                            </label>
-
-                            {editError && <div className="inline-message error">{editError}</div>}
-
-                            <div className="form-actions mt-2">
-                                <button type="button" className="secondary-btn" onClick={() => setEditingUser(null)}>
-                                    إلغاء
-                                </button>
-                                <button type="submit" className="primary-btn">
-                                    حفظ التعديلات
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                            </form>
+                        </div>
                 </AccessibleDialog>
             )}
 
