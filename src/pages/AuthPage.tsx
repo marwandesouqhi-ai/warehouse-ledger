@@ -18,7 +18,7 @@ import { supabase } from '../lib/supabase'
 import type { AppSettings } from '../lib/settings'
 import { logAuditEvent, recordSecurityEvent } from '../lib/auditLogger'
 import { isSupabaseConfigured } from '../lib/authMode'
-import { validateChosenUsername, validateChosenPassword, validateChosenPasswordAsync } from '../lib/employeeIdentity'
+import { validateChosenPassword, validateChosenPasswordAsync } from '../lib/employeeIdentity'
 import { getInviteProfile, completeAccountActivation, sendPasswordRecovery, type InviteProfile } from '../lib/registrationService'
 import { extractAuthTokensFromUrl, ensureActiveAuthSession } from '../lib/authSessionUtils'
 import { ROLE_LABELS, userMustChangePassword } from '../lib/permissions'
@@ -196,9 +196,6 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
         }
     }, [mode])
 
-    const usernameValidation = mode === 'activateAccount' && username.trim()
-        ? validateChosenUsername(username)
-        : null
     const passwordValidation = mode === 'activateAccount' && password
         ? validateChosenPassword(password)
         : null
@@ -219,12 +216,6 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                     throw new Error('رابط التفعيل صالح للاستخدام لمرة واحدة فقط، وقد تم تفعيل هذا الحساب بالفعل مسبقاً. يُرجى تسجيل الدخول مباشرة.')
                 }
 
-                const cleanUser = username.trim().toLowerCase()
-                const uValidation = validateChosenUsername(cleanUser)
-                if (!uValidation.valid) {
-                    throw new Error(uValidation.error || 'اسم المستخدم غير مستوفٍ للشروط.')
-                }
-
                 const pValidation = await validateChosenPasswordAsync(password)
                 if (!pValidation.valid) {
                     throw new Error(pValidation.error || 'كلمة المرور غير مستوفية للشروط.')
@@ -240,11 +231,11 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                     data: { must_change_password: false },
                 })
                 if (updateError) {
-                    throw new Error(`تعذر حفظ كلمة المرور في خادم المصادقة: ${updateError.message}`)
+                    throw new Error('تعذر حفظ كلمة المرور في خادم المصادقة. يرجى المحاولة لاحقاً.')
                 }
 
                 // 2. Finalize activation atomically in database & metadata via complete-activation Edge Function
-                const actRes = await completeAccountActivation(cleanUser)
+                const actRes = await completeAccountActivation()
                 if (!actRes.success) {
                     throw new Error(actRes.error || actRes.message || 'تعذر إتمام تفعيل الحساب.')
                 }
@@ -255,11 +246,11 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                 }
 
                 void logAuditEvent({
-                    action: 'تفعيل حساب موظف جديد واختيار اسم المستخدم',
+                    action: 'تفعيل حساب موظف جديد وتعيين كلمة المرور',
                     entity_type: 'auth',
                     details: {
                         employee_id: inviteProfile?.employeeId,
-                        username: cleanUser,
+                        username: actRes.username,
                         role: inviteProfile?.role,
                     },
                     user: { id: inviteProfile?.authUserId || 'employee', email: inviteProfile?.email },
@@ -572,8 +563,8 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                             <Sparkles size={20} />
                             <strong>تفعيل حساب موظف جديد</strong>
                         </div>
-                        <h1>إنشاء حسابك وتفعيله</h1>
-                        <p>مرحباً بك ضمن فريق العمل! يُرجى مراجعة بياناتك، ثم اختيار اسم المستخدم وكلمة المرور الخاصة بك لإتمام تفعيل حسابك والبدء في استخدام النظام.</p>
+                        <h1>تفعيل حسابك وتعيين كلمة المرور</h1>
+                        <p>مرحباً بك في المنظومة! يُرجى مراجعة بياناتك الوظيفية، ثم إنشاء كلمة المرور الخاصة بك لتفعيل حسابك والدخول إلى النظام.</p>
 
                         {isLoadingProfile && (
                             <div className="auth-loading-state">
@@ -622,7 +613,7 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                                             رابط التفعيل صالح للاستخدام لمرة واحدة فقط. الحساب الخاص بالموظف <strong>{inviteProfile.fullName}</strong> ({inviteProfile.employeeId}) تم تفعيله بالفعل وهو نشط في المنظومة.
                                         </p>
                                         <p className="font-xs text-muted mb-0">
-                                            لأسباب أمنية، لا يمكن إعادة استخدام رابط التفعيل لتغيير البيانات. يُرجى تسجيل الدخول مباشرة باستخدام اسم المستخدم وكلمة المرور الخاصة بك.
+                                            لأسباب أمنية، لا يمكن إعادة استخدام رابط التفعيل لتغيير البيانات. يُرجى تسجيل الدخول مباشرة باستخدام البريد الإلكتروني وكلمة المرور الخاصة بك.
                                         </p>
                                     </div>
                                 </div>
@@ -636,7 +627,7 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                                             }
                                             setMode('signIn')
                                             setError('')
-                                            setNotice('الحساب مفعل بالفعل. يرجى تسجيل الدخول باسم المستخدم وكلمة المرور.')
+                                            setNotice('الحساب مفعل بالفعل. يرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.')
                                         }}
                                     >
                                         <LogIn size={16} className="transform scale-x-[-1]" /> الانتقال إلى تسجيل الدخول
@@ -690,34 +681,7 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
 
                                 <form className="auth-form" onSubmit={handleSubmit}>
                                     <label>
-                                        2. اسم المستخدم المختار (Username)
-                                        <input
-                                            type="text"
-                                            dir="ltr"
-                                            autoComplete="username"
-                                            placeholder="اختر اسم المستخدم (مثال: ahmed.ali)"
-                                            value={username}
-                                            onChange={(event) => setUsername(event.target.value)}
-                                            required
-                                        />
-                                        <span className="font-xs text-muted block mt-1">
-                                            من 3 إلى 30 حرفاً إنجليزياً (أحرف صغيرة، أرقام، . _ -). يُستخدم لتسجيل الدخول لاحقاً.
-                                        </span>
-                                        {usernameValidation && (
-                                            usernameValidation.valid ? (
-                                                <span className="auth-validation-ok">
-                                                    ✓ اسم مستخدم متاح ومستوفٍ للشروط
-                                                </span>
-                                            ) : (
-                                                <span className="auth-validation-err">
-                                                    ✕ {usernameValidation.error}
-                                                </span>
-                                            )
-                                        )}
-                                    </label>
-
-                                    <label>
-                                        3. كلمة المرور الجديدة
+                                        2. كلمة المرور الجديدة
                                         <div className="password-input-wrap">
                                             <input
                                                 type={showPassword ? 'text' : 'password'}
@@ -780,7 +744,7 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                                     <button
                                         type="submit"
                                         className="primary-btn mt-2"
-                                        disabled={isSubmitting || !isConfigured || Boolean(profileLoadError) || (Boolean(usernameValidation) && !usernameValidation?.valid)}
+                                        disabled={isSubmitting || !isConfigured || Boolean(profileLoadError)}
                                     >
                                         <Sparkles size={17} />
                                         {isSubmitting ? 'جارٍ حفظ البيانات وتفعيل الحساب...' : 'تفعيل الحساب والدخول للنظام'}

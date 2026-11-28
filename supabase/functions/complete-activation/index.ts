@@ -54,6 +54,41 @@ function isProtectedUsername(usernameOrEmail: string | null | undefined): boolea
   return false
 }
 
+function isValidUsernameCandidate(value: string): boolean {
+  if (!value || value.length < 3 || value.length > 30) return false
+  if (!/^[a-z0-9._-]+$/.test(value) || !/^[a-z0-9]/.test(value)) return false
+  if (value.includes("@")) return false
+  if (/^(wh|pur|sys|emp|adm)-/i.test(value) || /^[a-z]{2,3}-[a-z]{3}-\d{4,6}$/i.test(value)) return false
+  if (value.startsWith("pending_")) return false
+  if (isProtectedUsername(value)) return false
+  return true
+}
+
+async function deriveUniqueUsername(supabaseAdmin: any, email: string, excludeUserId?: string): Promise<string> {
+  const localPart = normalizeUsername(email.split("@")[0] || "user")
+  let base = localPart.replace(/[^a-z0-9._-]/g, "").replace(/^[^a-z0-9]+/, "")
+  if (!isValidUsernameCandidate(base)) {
+    base = `usr_${base.replace(/[^a-z0-9]/g, "").slice(0, 12) || "emp"}`
+  }
+  base = base.slice(0, 24)
+  if (base.length < 3) base = `${base}${"000".slice(base.length)}`
+
+  let candidate = base
+  for (let attempt = 0; attempt < 10; attempt++) {
+    let query = supabaseAdmin.from("app_users").select("id").ilike("username", candidate)
+    if (excludeUserId) query = query.neq("id", excludeUserId)
+    const { data: existing } = await query.maybeSingle()
+    if (!existing && isValidUsernameCandidate(candidate)) {
+      return candidate
+    }
+    const rand = new Uint16Array(1)
+    crypto.getRandomValues(rand)
+    const suffix = String(1000 + (rand[0] % 9000))
+    candidate = `${base.slice(0, 25)}_${suffix}`
+  }
+  return `usr_${Date.now().toString(36).slice(-8)}`
+}
+
 serve(async (req: Request) => {
   const corsHeaders = getCorsHeaders(req)
   if (req.method === "OPTIONS") {
@@ -170,85 +205,40 @@ serve(async (req: Request) => {
 
     // ─── ACTION: complete_activation ─────────────────────────────────────────
     if (action === "complete_activation") {
-      const rawUsername = body.username
-      if (!rawUsername || typeof rawUsername !== "string") {
-        return new Response(JSON.stringify({ error: "اسم المستخدم مطلوب." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
-      const cleanUsername = normalizeUsername(rawUsername)
-
-      // Rule 1: Length between 3 and 30
-      if (cleanUsername.length < 3 || cleanUsername.length > 30) {
-        return new Response(JSON.stringify({ error: "اسم المستخدم يجب أن يتكون من 3 إلى 30 حرفاً." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
-      // Rule 2: Allowed characters: lowercase letters, digits, ., _, -
-      if (!/^[a-z0-9._-]+$/.test(cleanUsername)) {
-        return new Response(JSON.stringify({ error: "اسم المستخدم يمكن أن يحتوي فقط على أحرف إنجليزية صغيرة وأرقام والنقطة والشرطة (- _ .)." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
-      // Rule 3: Must start with letter or digit
-      if (!/^[a-z0-9]/.test(cleanUsername)) {
-        return new Response(JSON.stringify({ error: "اسم المستخدم يجب أن يبدأ بحرف إنجليزي أو رقم." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
-      // Rule 4: Not an email
-      if (cleanUsername.includes("@")) {
-        return new Response(JSON.stringify({ error: "اسم المستخدم يجب ألا يكون بريداً إلكترونياً." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
-      // Rule 5: Not an employee code pattern
-      if (/^(wh|pur|sys|emp|adm)-/i.test(cleanUsername) || /^[a-z]{2,3}-[a-z]{3}-\d{4,6}$/i.test(cleanUsername)) {
-        return new Response(JSON.stringify({ error: "اسم المستخدم لا يمكن أن يطابق نمط الأكواد الوظيفية." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
-      // Rule 6: Reserved check
-      if (isProtectedUsername(cleanUsername)) {
-        return new Response(JSON.stringify({ error: "اسم المستخدم محجوز لنظام إدارة الخادم ولا يمكن استخدامه." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
-      }
-
       // Look up app_users row for caller, fallback to approved registration_requests
-      let { data: userRow } = await supabaseAdmin
-        .from("app_users")
-        .select("*")
-        .or(`auth_user_id.eq.${caller.id},email.eq.${caller.email}`)
-        .maybeSingle()
+      let userRow: any = null
+      if (caller?.id) {
+        const { data: byAuth } = await supabaseAdmin
+          .from("app_users")
+          .select("*")
+          .eq("auth_user_id", caller.id)
+          .maybeSingle()
+        userRow = byAuth
+      }
+      if (!userRow && caller?.email) {
+        const { data: byEmail } = await supabaseAdmin
+          .from("app_users")
+          .select("*")
+          .ilike("email", String(caller.email).trim().toLowerCase())
+          .maybeSingle()
+        userRow = byEmail
+      }
 
-      if (!userRow) {
+      if (!userRow && caller?.email) {
         const { data: regRow } = await supabaseAdmin
           .from("registration_requests")
           .select("*")
-          .eq("email", caller.email)
+          .ilike("email", String(caller.email).trim().toLowerCase())
           .eq("approval_status", "approved")
           .maybeSingle()
 
         if (regRow) {
+          const initialUsername = await deriveUniqueUsername(supabaseAdmin, regRow.email || caller.email)
           const { data: insertedUser } = await supabaseAdmin
             .from("app_users")
             .upsert({
               id: `usr-${(regRow.employee_id || "new").toLowerCase()}`,
-              username: cleanUsername,
+              username: initialUsername,
               display_name: regRow.full_name,
               role: regRow.approved_role || regRow.requested_role,
               department: regRow.requested_department,
@@ -264,7 +254,7 @@ serve(async (req: Request) => {
 
           userRow = insertedUser || {
             id: `usr-${(regRow.employee_id || "new").toLowerCase()}`,
-            username: cleanUsername,
+            username: initialUsername,
             display_name: regRow.full_name,
             role: regRow.approved_role || regRow.requested_role,
             department: regRow.requested_department,
@@ -303,6 +293,72 @@ serve(async (req: Request) => {
         })
       }
 
+      const rawUsername = typeof body.username === "string" ? body.username.trim() : ""
+      let cleanUsername = ""
+
+      if (rawUsername.length > 0) {
+        cleanUsername = normalizeUsername(rawUsername)
+
+        // Rule 1: Length between 3 and 30
+        if (cleanUsername.length < 3 || cleanUsername.length > 30) {
+          return new Response(JSON.stringify({ error: "اسم المستخدم يجب أن يتكون من 3 إلى 30 حرفاً." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+
+        // Rule 2: Allowed characters: lowercase letters, digits, ., _, -
+        if (!/^[a-z0-9._-]+$/.test(cleanUsername)) {
+          return new Response(JSON.stringify({ error: "اسم المستخدم يمكن أن يحتوي فقط على أحرف إنجليزية صغيرة وأرقام والنقطة والشرطة (- _ .)." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+
+        // Rule 3: Must start with letter or digit
+        if (!/^[a-z0-9]/.test(cleanUsername)) {
+          return new Response(JSON.stringify({ error: "اسم المستخدم يجب أن يبدأ بحرف إنجليزي أو رقم." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+
+        // Rule 4: Not an email
+        if (cleanUsername.includes("@")) {
+          return new Response(JSON.stringify({ error: "اسم المستخدم يجب ألا يكون بريداً إلكترونياً." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+
+        // Rule 5: Not an employee code pattern
+        if (/^(wh|pur|sys|emp|adm)-/i.test(cleanUsername) || /^[a-z]{2,3}-[a-z]{3}-\d{4,6}$/i.test(cleanUsername)) {
+          return new Response(JSON.stringify({ error: "اسم المستخدم لا يمكن أن يطابق نمط الأكواد الوظيفية." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+
+        // Rule 6: Reserved check
+        if (isProtectedUsername(cleanUsername)) {
+          return new Response(JSON.stringify({ error: "اسم المستخدم محجوز لنظام إدارة الخادم ولا يمكن استخدامه." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+      } else {
+        const existingClean = normalizeUsername(userRow.username)
+        if (isValidUsernameCandidate(existingClean)) {
+          cleanUsername = existingClean
+        } else {
+          cleanUsername = await deriveUniqueUsername(
+            supabaseAdmin,
+            String(userRow.email || caller.email || "user"),
+            userRow.id
+          )
+        }
+      }
+
       // Check if username is already taken by another user
       const { data: usernameConflict } = await supabaseAdmin
         .from("app_users")
@@ -312,10 +368,17 @@ serve(async (req: Request) => {
         .maybeSingle()
 
       if (usernameConflict) {
-        return new Response(JSON.stringify({ error: `اسم المستخدم "${cleanUsername}" مستخدم بالفعل، يرجى اختيار اسم آخر.` }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
+        if (rawUsername.length > 0) {
+          return new Response(JSON.stringify({ error: `اسم المستخدم "${cleanUsername}" مستخدم بالفعل، يرجى اختيار اسم آخر.` }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+        cleanUsername = await deriveUniqueUsername(
+          supabaseAdmin,
+          String(userRow.email || caller.email || "user"),
+          userRow.id
+        )
       }
 
       // Verify that caller really has password set in Supabase Auth
@@ -374,7 +437,8 @@ serve(async (req: Request) => {
             })
             .or(`employee_id.eq.${userRow.employee_id},email.eq.${userRow.email}`)
         } else {
-          return new Response(JSON.stringify({ error: errMsg || "فشل إتمام تفعيل الحساب في قاعدة البيانات." }), {
+          console.error("complete-activation RPC failed:", errMsg)
+          return new Response(JSON.stringify({ error: "فشل إتمام تفعيل الحساب. يرجى المحاولة لاحقاً أو التواصل مع الإدارة." }), {
             status: 400,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           })

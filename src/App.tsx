@@ -33,7 +33,6 @@ import {
   Percent,
   Receipt,
   Search,
-  Send,
   Settings2,
   ShieldAlert,
   ShoppingCart,
@@ -108,7 +107,6 @@ const ContractsPage = lazy(() => import('./pages/ContractsPage'))
 const AssetHistoryPage = lazy(() => import('./pages/AssetHistoryPage'))
 const FinancialReportsPage = lazy(() => import('./pages/FinancialReportsPage'))
 const BudgetPage = lazy(() => import('./pages/BudgetPage'))
-const TelegramBotPage = lazy(() => import('./pages/TelegramBotPage'))
 const ChatbotAdminPage = lazy(() => import('./pages/ChatbotAdminPage'))
 import WarehouseChatBot from './components/WarehouseChatBot'
 import { CustodyAnalyticsDashboard } from './components/CustodyAnalyticsDashboard'
@@ -579,9 +577,6 @@ function App() {
       if (canViewPage(session, 'users')) {
         adminItems.push({ to: '/users', label: 'المستخدمون والصلاحيات', mark: '', icon: UsersRound })
       }
-      if (canViewPage(session, 'telegram_bot')) {
-        adminItems.push({ to: '/telegram-bot', label: 'إدارة بوت تيليجرام', mark: '', icon: Send })
-      }
       if (canViewPage(session, 'chatbot_admin')) {
         adminItems.push({ to: '/chatbot-admin', label: 'إدارة وتوجيه المساعد الذكي', mark: 'AI', icon: Bot })
       }
@@ -743,10 +738,18 @@ function App() {
         if (!active) return
         if (data?.session) {
           updateAccessSession(data.session)
+          const isInviteSession =
+            urlTokens.type === 'invite' ||
+            window.location.hash.includes('type=invite') ||
+            window.location.search.includes('type=invite') ||
+            (data.session.user?.app_metadata as Record<string, unknown> | undefined)?.status === 'pending_activation'
           const isRecovery = urlTokens.type === 'recovery' ||
             window.location.hash.includes('type=recovery') ||
             window.location.search.includes('type=recovery')
-          if (isRecovery) {
+          if (isInviteSession) {
+            setIsInviteFlow(true)
+            setIsSettingPassword(false)
+          } else if (isRecovery) {
             setIsSettingPassword(true)
             setIsInviteFlow(false)
           }
@@ -2904,17 +2907,7 @@ function App() {
           />
           <Route
             path="/telegram-bot"
-            element={
-              canAccessRoute(session, '/telegram-bot') ? (
-                <TelegramBotPage session={session} />
-              ) : (
-                <RestrictedScreen
-                  title="إدارة بوت تيليجرام"
-                  subtitle="صلاحية مقيدة"
-                  message="إدارة وتخصيص بوت تيليجرام مقتصرة حصرياً على مدير النظام (System Admin) فقط."
-                />
-              )
-            }
+            element={<Navigate to="/users" replace />}
           />
           <Route
             path="/chatbot-admin"

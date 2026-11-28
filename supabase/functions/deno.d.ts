@@ -44,3 +44,8 @@ declare module "npm:nodemailer" {
   export default nodemailer;
 }
 
+declare module "npm:web-push*" {
+  const webpush: any;
+  export default webpush;
+}
+

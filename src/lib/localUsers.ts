@@ -100,55 +100,16 @@ export async function fetchUsersFromCloud(): Promise<LocalUser[]> {
 
 export async function saveUserToCloud(user: LocalUser): Promise<PersistenceOutcome> {
   if (!supabase) throw new Error('خدمة حفظ المستخدمين غير متاحة.')
-  // 1. Protected system accounts (e.g. marwan-desouky) are provisioned exclusively via cloud migrations/bootstrap
-  // and must never be queried or mutated via client-side sync, which would trigger 403 under RLS.
-  if (isProtectedUsername(user.username)) {
-    return { status: 'saved_to_cloud' }
-  }
-
+  // app_users is authorization data. All mutations are server-side through
+  // admin-users; this legacy helper only refreshes the authoritative directory.
+  if (isProtectedUsername(user.username)) return { status: 'saved_to_cloud' }
+  void user
   try {
-    const payload: Record<string, unknown> = {
-      id: user.id,
-      username: user.username.toLowerCase(),
-      display_name: user.displayName,
-      role: user.role,
-      status: user.status,
-      notes: user.notes || '',
-      permissions: user.permissions || [],
-      created_at: user.createdAt,
-      activated_at: user.activatedAt || null,
-      last_login_at: user.lastLoginAt || null,
-      employee_id: user.employeeId || null,
-      email: user.email || null,
-      department: user.department || null,
-      telegram_user_id: user.telegramUserId || null,
-    }
-
-    const { data: existing, error: selectErr } = await supabase
-      .from('app_users')
-      .select('id')
-      .eq('username', user.username.toLowerCase())
-      .maybeSingle()
-
-    if (selectErr) {
-      return { status: 'saved_locally', error: `خطأ في قراءة بيانات المستخدم سحابياً: ${selectErr.message}` }
-    }
-
-    if (existing) {
-      const { error: updateErr } = await supabase.from('app_users').update(payload).eq('id', existing.id)
-      if (updateErr) {
-        return { status: 'saved_locally', error: `تعذر تحديث بيانات المستخدم سحابياً: ${updateErr.message}` }
-      }
-    } else {
-      const { error: insertErr } = await supabase.from('app_users').insert(payload)
-      if (insertErr) {
-        return { status: 'saved_locally', error: `تعذر إضافة المستخدم سحابياً: ${insertErr.message}` }
-      }
-    }
+    await syncUsersWithCloud()
     return { status: 'saved_to_cloud' }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'تعذر حفظ المستخدم في السحابة'
-    console.warn('Could not save user to cloud:', err)
+    const msg = err instanceof Error ? err.message : 'تعذر مزامنة دليل المستخدمين مع الخادم'
+    console.warn('Could not refresh user directory from cloud:', err)
     return { status: 'saved_locally', error: msg }
   }
 }

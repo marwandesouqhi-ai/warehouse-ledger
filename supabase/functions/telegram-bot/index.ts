@@ -652,6 +652,20 @@ serve(async (req: Request) => {
       }
     }
 
+    // Registration via Telegram bot is disabled; accounts are created & invited directly by System Admin.
+    const REGISTRATION_VIA_TELEGRAM_ENABLED = Deno.env.get("ENABLE_TELEGRAM_REGISTRATION") === "true"
+    if (!REGISTRATION_VIA_TELEGRAM_ENABLED) {
+      const disabledMsg = "تم إيقاف التسجيل عبر بوت تيليجرام.\n\nيتم إنشاء حسابات الموظفين وإرسال دعوة التفعيل عبر البريد الإلكتروني مباشرة من خلال مدير النظام (System Admin)."
+      if (update.callback_query) {
+        const qChatId = update.callback_query.message?.chat?.id
+        if (update.callback_query.id) await answerCallbackQuery(botToken, update.callback_query.id)
+        if (qChatId) await sendTelegramMessage(botToken, qChatId, disabledMsg)
+      } else if (update.message?.chat?.id) {
+        await sendTelegramMessage(botToken, update.message.chat.id, disabledMsg)
+      }
+      return new Response("ok", { headers: corsHeaders })
+    }
+
     // ─── Handle Callback Query (Inline Buttons / Tabs) ────────────────────────
     if (update.callback_query) {
       const query = update.callback_query

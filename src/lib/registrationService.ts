@@ -8,6 +8,7 @@
 import { supabase } from './supabase'
 import type { RegistrationRequest } from './employeeIdentity'
 import { formatEmployeeId } from './employeeIdentity'
+import type { AccessMatrix } from './permissions'
 import { logAuditEvent } from './auditLogger'
 
 type EdgeErrorWithContext = { context: { json: () => Promise<{ error?: string; message?: string }> } }
@@ -629,15 +630,118 @@ export async function getInviteProfile(fallbackEmail?: string): Promise<{ succes
   return { success: false, error: 'تعذر تحميل بيانات الدعوة الخاصة بك.' }
 }
 
+export async function inviteSystemUser(input: {
+  email: string
+  displayName: string
+  role: string
+  department: string
+  permissions?: string[]
+  accessMatrix?: AccessMatrix | null
+  notes?: string
+}): Promise<{ success: boolean; employeeId?: string; message: string; error?: string }> {
+  const cleanEmail = input.email.trim().toLowerCase()
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, message: 'يرجى إدخال بريد إلكتروني صحيح.', error: 'يرجى إدخال بريد إلكتروني صحيح.' }
+  }
+  if (input.role === 'system_admin') {
+    const msg = 'غير مصرح: مدير النظام الرئيسي (System Admin) حساب ثابت وموحد، ولا يمكن تعيين مدير نظام آخر.'
+    return { success: false, message: msg, error: msg }
+  }
+  if (!supabase) {
+    const msg = 'اتصال Supabase غير متاح لإرسال الدعوة.'
+    return { success: false, message: msg, error: msg }
+  }
+
+  try {
+    const { data, error } = await supabase.functions.invoke('admin-users', {
+      body: {
+        action: 'invite_user',
+        email: cleanEmail,
+        displayName: input.displayName.trim(),
+        role: input.role,
+        department: input.department,
+        permissions: input.permissions ?? [],
+        ...(input.accessMatrix ? { accessMatrix: input.accessMatrix } : {}),
+        ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+      },
+    })
+
+    if (!error && data?.success) {
+      return {
+        success: true,
+        employeeId: data.employeeId || data.user?.employeeId,
+        message: data.message || 'تم إنشاء الحساب وإرسال رابط الدعوة إلى البريد الإلكتروني بنجاح.',
+      }
+    }
+
+    let errMessage = data?.error || error?.message
+    if (error && typeof error === 'object' && 'context' in error) {
+      try {
+        const ctxJson = await (error as EdgeErrorWithContext).context.json()
+        if (ctxJson?.error) errMessage = ctxJson.error
+      } catch {
+        // ignore
+      }
+    }
+    const msg = errMessage || 'تعذر إنشاء الحساب وإرسال الدعوة.'
+    return { success: false, message: msg, error: msg }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء إرسال الدعوة.'
+    return { success: false, message: msg, error: msg }
+  }
+}
+
+export async function resendUserInvitation(
+  userId: string,
+  email?: string
+): Promise<{ success: boolean; message: string; error?: string }> {
+  if (!supabase) {
+    const msg = 'اتصال Supabase غير متاح.'
+    return { success: false, message: msg, error: msg }
+  }
+
+  try {
+    const { data, error } = await supabase.functions.invoke('admin-users', {
+      body: {
+        action: 'resend_user_invitation',
+        userId,
+        ...(email ? { email: email.trim().toLowerCase() } : {}),
+      },
+    })
+
+    if (!error && data?.success) {
+      return {
+        success: true,
+        message: data.message || 'تمت إعادة إرسال رابط دعوة التفعيل إلى البريد الإلكتروني بنجاح.',
+      }
+    }
+
+    let errMessage = data?.error || error?.message
+    if (error && typeof error === 'object' && 'context' in error) {
+      try {
+        const ctxJson = await (error as EdgeErrorWithContext).context.json()
+        if (ctxJson?.error) errMessage = ctxJson.error
+      } catch {
+        // ignore
+      }
+    }
+    const msg = errMessage || 'تعذر إعادة إرسال الدعوة.'
+    return { success: false, message: msg, error: msg }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء إعادة إرسال الدعوة.'
+    return { success: false, message: msg, error: msg }
+  }
+}
+
 export async function completeAccountActivation(
-  username: string
+  username?: string
 ): Promise<{ success: boolean; message: string; username?: string; employeeId?: string; error?: string }> {
   if (supabase) {
     try {
       const { data, error } = await supabase.functions.invoke('complete-activation', {
         body: {
           action: 'complete_activation',
-          username,
+          ...(username && username.trim() ? { username: username.trim() } : {}),
         },
       })
       if (!error && data?.success) {

@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import nodemailer from "npm:nodemailer"
 
 const DEFAULT_APP_ORIGIN = "https://warehouse-ledger-vert.vercel.app"
+const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/
 
 // Per-user access matrix (set by system admin). Keep keys in sync with MATRIX_PAGES in src/lib/permissions.ts.
 const ACCESS_MATRIX_PAGES: Record<string, string[] | null> = {
@@ -209,6 +210,55 @@ function generateSecureTempPassword(): string {
   return Array.from(array, (byte) => chars[byte % chars.length]).join("")
 }
 
+function validatePassword(value: unknown): string | null {
+  if (typeof value !== "string") return "كلمة المرور غير صالحة."
+  if (value.length < 10 || value.length > 128) {
+    return "كلمة المرور يجب أن تتكون من 10 إلى 128 حرفاً."
+  }
+  return null
+}
+
+function validateUsername(value: string): string | null {
+  if (value.length < 3 || value.length > 30) return "اسم المستخدم يجب أن يتكون من 3 إلى 30 حرفاً."
+  if (!/^[a-z0-9._-]+$/.test(value) || !/^[a-z0-9]/.test(value)) {
+    return "اسم المستخدم غير صالح."
+  }
+  return null
+}
+
+async function deriveUniqueUsername(supabaseAdmin: any, email: string): Promise<string> {
+  const localPart = normalizeUsername(email.split("@")[0] || "user")
+  let base = localPart.replace(/[^a-z0-9._-]/g, "").replace(/^[^a-z0-9]+/, "")
+  if (
+    base.length < 3 ||
+    /^(wh|pur|sys|emp|adm)-/i.test(base) ||
+    /^[a-z]{2,3}-[a-z]{3}-\d{4,6}$/i.test(base) ||
+    isProtectedUsername(base) ||
+    ["admin", "root", "system", "support"].includes(base)
+  ) {
+    base = `usr_${base.replace(/[^a-z0-9]/g, "").slice(0, 12) || "emp"}`
+  }
+  base = base.slice(0, 24)
+  if (base.length < 3) base = `${base}${"000".slice(base.length)}`
+
+  let candidate = base
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { data: existing } = await supabaseAdmin
+      .from("app_users")
+      .select("id")
+      .ilike("username", candidate)
+      .maybeSingle()
+    if (!existing && !isProtectedUsername(candidate)) {
+      return candidate
+    }
+    const rand = new Uint16Array(1)
+    crypto.getRandomValues(rand)
+    const suffix = String(1000 + (rand[0] % 9000))
+    candidate = `${base.slice(0, 25)}_${suffix}`
+  }
+  return `usr_${Date.now().toString(36).slice(-8)}`
+}
+
 async function ensureAuthUserForRecovery(supabaseAdmin: any, appUser: Record<string, any> | null) {
   if (!appUser?.email) {
     return null
@@ -324,7 +374,7 @@ async function sendActivationInviteEmail(options: {
   // Plain text fallback ensures anti-spam filters score the email favorably
   const emailText = `مرحباً بك يا ${fullName}،
 
-يسعدنا إبلاغك بأنه تمت الموافقة على طلب انضمامك إلى منظومة إدارة المخازن والمشتريات وتخصيص رقمك الوظيفي الرسمي:
+يسعدنا إبلاغك بأنه تم إنشاء حسابك في منظومة إدارة المخازن والمشتريات بواسطة مدير النظام وتخصيص رقمك الوظيفي الرسمي:
 
 البيانات الوظيفية:
 • الاسم: ${fullName}
@@ -332,10 +382,10 @@ async function sendActivationInviteEmail(options: {
 • القسم: ${displayDept}
 • الدور الوظيفي: ${displayRole}
 
-يُرجى الضغط على الرابط أدناه لتفعيل حسابك واختيار اسم المستخدم وكلمة المرور الخاصة بك:
+يُرجى الضغط على الرابط أدناه لتعيين كلمة المرور الخاصة بك وتفعيل حسابك والدخول إلى النظام:
 ${actionLink}
 
-⚠️ ملاحظة أمنية: هذا الرابط مخصص لك وحدك، ويرتبط بحسابك مباشرة. إذا لم تكن قد طلبت التسجيل في النظام، يُرجى تجاهل هذه الرسالة.
+⚠️ ملاحظة أمنية: هذا الرابط مخصص لك وحدك، ويرتبط بحسابك مباشرة. إذا لم تكن تتوقع هذه الدعوة، يُرجى تجاهل هذه الرسالة.
 
 نظام إدارة المخازن والمشتريات الداخلي © 2026 جميع الحقوق محفوظة.`
 
@@ -369,7 +419,7 @@ ${actionLink}
     <div class="content" style="padding: 30px 24px;">
       <div class="welcome" style="font-size: 17px; font-weight: 600; margin-bottom: 16px; color: #0f172a;">مرحباً بك يا ${safeFullName}،</div>
       <p style="line-height: 1.6; color: #334155; font-size: 15px; margin: 0 0 16px 0;">
-        يسعدنا إبلاغك بأنه تمت الموافقة على طلب انضمامك إلى المنظومة وتخصيص رقمك الوظيفي الرسمي.
+        يسعدنا إبلاغك بأنه تم إنشاء حسابك في المنظومة بواسطة مدير النظام وتخصيص رقمك الوظيفي الرسمي.
       </p>
 
       <div class="info-card" style="background: #f1f5f9; border-radius: 8px; padding: 18px; margin: 20px 0; border-right: 4px solid #0d9488;">
@@ -394,14 +444,14 @@ ${actionLink}
       </div>
 
       <p style="line-height: 1.6; color: #334155; font-size: 15px; margin: 16px 0;">
-        يُرجى الضغط على الزر أدناه لتفعيل حسابك واختيار اسم المستخدم وكلمة المرور الخاصة بك:
+        يُرجى الضغط على الزر أدناه لتعيين كلمة المرور الخاصة بك وتفعيل حسابك والدخول إلى النظام:
       </p>
 
       <div style="text-align: center; margin: 30px 0 20px 0;">
         <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="margin: 0 auto; text-align: center;">
           <tr>
             <td align="center" bgcolor="#0d9488" style="border-radius: 8px; background-color: #0d9488;">
-              <a href="${safeActionHref}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 14px 34px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 16px; font-weight: 700; color: #ffffff !important; text-decoration: none; border-radius: 8px; background-color: #0d9488; -webkit-text-size-adjust: none;">تفعيل الحساب وتعيين كلمة المرور</a>
+              <a href="${safeActionHref}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 14px 34px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 16px; font-weight: 700; color: #ffffff !important; text-decoration: none; border-radius: 8px; background-color: #0d9488; -webkit-text-size-adjust: none;">تعيين كلمة المرور وتفعيل الحساب</a>
             </td>
           </tr>
         </table>
@@ -1024,22 +1074,34 @@ ${recoveryLink}
       // Fetch mirror profile data from app_users
       const { data: appUsersData } = await supabaseAdmin
         .from("app_users")
-        .select("id, username, display_name, role, status, created_at, activated_at, last_login_at, notes, permissions, auth_user_id, must_change_password, employee_id, email, department, telegram_user_id")
+        .select("id, username, display_name, role, status, created_at, activated_at, last_login_at, notes, permissions, access_matrix, auth_user_id, must_change_password, employee_id, email, department, telegram_user_id")
 
-      const appUserMap = new Map((appUsersData as any[] || []).map((u: any) => [normalizeUsername(u.username), u]))
+      const rows = (appUsersData as any[]) || []
+      const byAuthId = new Map<string, any>()
+      const byEmail = new Map<string, any>()
+      const byUsername = new Map<string, any>()
+      for (const row of rows) {
+        if (row.auth_user_id) byAuthId.set(String(row.auth_user_id), row)
+        if (row.email) byEmail.set(String(row.email).trim().toLowerCase(), row)
+        if (row.username) byUsername.set(normalizeUsername(row.username), row)
+      }
 
       const allUsers = (listData?.users || []).map((u: any) => {
-        const username = (u.app_metadata?.username as string) || (u.email?.replace(/@warehouse\.local$/, "") ?? "")
-        const mirror: any = appUserMap.get(normalizeUsername(username))
+        const rawUsername = (u.app_metadata?.username as string) || (u.email?.replace(/@warehouse\.local$/, "") ?? "")
+        const mirror: any =
+          byAuthId.get(String(u.id)) ||
+          (u.email ? byEmail.get(String(u.email).trim().toLowerCase()) : undefined) ||
+          byUsername.get(normalizeUsername(rawUsername))
 
+        const username = mirror?.username || rawUsername
         const employeeId = mirror?.employee_id || (u.app_metadata?.employee_id as string) || (isProtectedUsername(username) ? "SYS-ADM-000001" : "")
         const department = mirror?.department || (u.app_metadata?.department as string) || (isProtectedUsername(username) ? "الإدارة العامة" : "")
 
         return {
           id: u.id,
           username,
-          displayName: (u.user_metadata?.displayName as string) || mirror?.display_name || username,
-          email: u.email ?? "",
+          displayName: mirror?.display_name || (u.user_metadata?.displayName as string) || username,
+          email: mirror?.email || u.email || "",
           role: u.app_metadata?.role || mirror?.role || "viewer",
           systemAdmin: u.app_metadata?.system_admin === true || u.app_metadata?.role === "system_admin",
           status: mirror?.status || (u.app_metadata?.status as string) || "active",
@@ -1075,6 +1137,14 @@ ${recoveryLink}
       const cleanUsername = normalizeUsername(username)
       if (!cleanUsername) {
         return new Response(JSON.stringify({ error: "اسم المستخدم مطلوب." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const usernameError = validateUsername(cleanUsername)
+      if (usernameError) {
+        return new Response(JSON.stringify({ error: usernameError }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         })
@@ -1125,15 +1195,27 @@ ${recoveryLink}
         })
       }
 
+      if (body.email !== undefined && body.email !== null && body.email !== "") {
+        if (typeof body.email !== "string" || !EMAIL_REGEX.test(body.email.trim().toLowerCase())) {
+          return new Response(JSON.stringify({ error: "البريد الإلكتروني غير صالح." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
+      }
+
       // Generate strong temporary password if not provided
       let effectivePassword = password
       if (!effectivePassword || typeof effectivePassword !== "string" || effectivePassword.trim().length === 0) {
         effectivePassword = generateSecureTempPassword()
-      } else if (effectivePassword.length < 6) {
-        return new Response(JSON.stringify({ error: "كلمة المرور يجب ألا تقل عن 6 أحرف أو أرقام." }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        })
+      } else {
+        const passwordError = validatePassword(effectivePassword)
+        if (passwordError) {
+          return new Response(JSON.stringify({ error: passwordError }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          })
+        }
       }
 
       const syntheticEmail = `${cleanUsername}@warehouse.local`
@@ -1235,6 +1317,408 @@ ${recoveryLink}
           role,
           mustChangePassword: Boolean(requirePasswordChange),
         },
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      })
+    }
+
+    // ─── ACTION: invite_user (System Admin direct email invitation) ──────────
+    if (action === "invite_user") {
+      const targetEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : ""
+      if (!targetEmail || !EMAIL_REGEX.test(targetEmail)) {
+        return new Response(JSON.stringify({ error: "يرجى إدخال بريد إلكتروني صحيح." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      if (isProtectedUsername(targetEmail)) {
+        return new Response(JSON.stringify({ error: "غير مصرح: هذا البريد محجوز لحساب مدير النظام الرئيسي." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      if (caller.email && caller.email.trim().toLowerCase() === targetEmail) {
+        return new Response(JSON.stringify({ error: "لا يمكنك إرسال دعوة لبريدك الإلكتروني الحالي." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const role = typeof body.role === "string" ? body.role.trim() : ""
+      if (role === "system_admin" || body.system_admin === true) {
+        return new Response(JSON.stringify({
+          error: "غير مصرح: مدير النظام الرئيسي (System Admin) حساب ثابت وموحد، ولا يمكن تعيين مدير نظام آخر.",
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const allowedRoles = [
+        "admin",
+        "warehouse_admin",
+        "warehouse_employee",
+        "procurement_admin",
+        "procurement_employee",
+        "warehouse_staff",
+        "purchasing_staff",
+        "editor",
+        "viewer",
+      ]
+      if (!allowedRoles.includes(role)) {
+        return new Response(JSON.stringify({ error: "الدور الوظيفي المحدد غير صالح." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const rawDisplayName = typeof body.displayName === "string" ? body.displayName.trim() : ""
+      const resolvedDisplayName = (rawDisplayName || targetEmail.split("@")[0] || "موظف").slice(0, 120)
+      const defaultDept = (role.startsWith("procurement") || role === "purchasing_staff") ? "المشتريات" : "المخازن"
+      const resolvedDepartment = (typeof body.department === "string" && body.department.trim()) ? body.department.trim() : defaultDept
+      const validExtraPerms = new Set(["view_audit", "view_settings", "manage_records"])
+      const cleanPermissions = Array.isArray(body.permissions)
+        ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && validExtraPerms.has(p))
+        : []
+      const cleanMatrix = body.accessMatrix ? sanitizeAccessMatrix(body.accessMatrix) : null
+      const cleanNotes = typeof body.notes === "string" ? body.notes.trim().slice(0, 500) : ""
+
+      const { data: existingAppUser } = await supabaseAdmin
+        .from("app_users")
+        .select("id")
+        .ilike("email", targetEmail)
+        .maybeSingle()
+
+      if (existingAppUser) {
+        return new Response(JSON.stringify({ error: "هذا البريد الإلكتروني مسجل مسبقاً في النظام." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      let assignedEmployeeId = ""
+      try {
+        const { data: codeData } = await supabaseAdmin.rpc("generate_employee_code", { p_role: role })
+        if (codeData) assignedEmployeeId = String(codeData)
+      } catch {
+        // fallback below
+      }
+      if (!assignedEmployeeId) {
+        const prefix = (role === "warehouse_admin" || role === "admin") ? "WH-ADM"
+          : role === "procurement_admin" ? "PUR-ADM"
+            : role === "procurement_employee" ? "PUR-EMP"
+              : role === "viewer" ? "WH-VIE"
+                : "WH-EMP"
+        const [appRes, regRes] = await Promise.all([
+          supabaseAdmin.from("app_users").select("employee_id").ilike("employee_id", `${prefix}-%`),
+          supabaseAdmin.from("registration_requests").select("employee_id").ilike("employee_id", `${prefix}-%`),
+        ])
+        const allCodes = [...(appRes.data || []), ...(regRes.data || [])]
+        let maxNum = 0
+        for (const row of allCodes) {
+          const match = (row.employee_id || "").match(/(\d+)$/)
+          if (match) {
+            const n = parseInt(match[1], 10)
+            if (n > maxNum) maxNum = n
+          }
+        }
+        assignedEmployeeId = `${prefix}-${String(maxNum + 1).padStart(6, "0")}`
+      }
+
+      const generatedUsername = await deriveUniqueUsername(supabaseAdmin, targetEmail)
+      const appBaseUrl = resolveAppBaseUrl(req)
+
+      let generatedInviteUrl = ""
+      let targetAuthUser: any = null
+
+      try {
+        const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
+          type: "invite",
+          email: targetEmail,
+          options: {
+            redirectTo: `${appBaseUrl}/?type=invite&email=${encodeURIComponent(targetEmail)}`,
+            data: {
+              name: resolvedDisplayName,
+              displayName: resolvedDisplayName,
+              username: generatedUsername,
+              employee_id: assignedEmployeeId,
+            },
+          },
+        })
+        if (!linkErr && linkData?.properties?.action_link && linkData.properties.action_link.includes("verify?token=")) {
+          generatedInviteUrl = linkData.properties.action_link
+          targetAuthUser = linkData.user
+        }
+      } catch (err) {
+        console.warn("invite_user generateLink error:", err)
+      }
+
+      if (!generatedInviteUrl || !targetAuthUser) {
+        return new Response(JSON.stringify({
+          error: "تعذر إنشاء رابط الدعوة لهذا البريد الإلكتروني (قد يكون مسجلاً مسبقاً في نظام المصادقة).",
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const mailRes = await sendActivationInviteEmail({
+        toEmail: targetEmail,
+        fullName: resolvedDisplayName,
+        employeeId: assignedEmployeeId,
+        role,
+        department: resolvedDepartment,
+        actionLink: generatedInviteUrl,
+      })
+
+      if (!mailRes.success) {
+        try {
+          await supabaseAdmin.auth.admin.deleteUser(targetAuthUser.id)
+        } catch {
+          // non-blocking cleanup
+        }
+        await supabaseAdmin.from("audit_logs").insert({
+          user_id: caller.id,
+          user_email: caller.email,
+          action: `فشل إرسال دعوة مستخدم جديد عبر Google SMTP: ${targetEmail}`,
+          entity_type: "user_management",
+          entity_id: assignedEmployeeId,
+          details: { email: targetEmail, role, error: mailRes.error },
+        })
+        return new Response(JSON.stringify({
+          error: "تعذر إرسال بريد الدعوة عبر مزود البريد (SMTP). لم يتم إنشاء الحساب، يُرجى التحقق من إعدادات البريد وإعادة المحاولة.",
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const nextAppMeta: Record<string, unknown> = {
+        username: generatedUsername,
+        role,
+        department: resolvedDepartment,
+        employee_id: assignedEmployeeId,
+        system_admin: false,
+        status: "pending_activation",
+        permissions: cleanPermissions,
+      }
+      if (cleanMatrix) {
+        nextAppMeta.access = cleanMatrix
+      }
+
+      await supabaseAdmin.auth.admin.updateUserById(targetAuthUser.id, {
+        app_metadata: nextAppMeta,
+      })
+
+      const { error: upsertErr } = await supabaseAdmin.from("app_users").upsert({
+        id: `usr-${assignedEmployeeId.toLowerCase()}`,
+        username: generatedUsername,
+        display_name: resolvedDisplayName,
+        role,
+        department: resolvedDepartment,
+        email: targetEmail,
+        employee_id: assignedEmployeeId,
+        status: "pending_activation",
+        permissions: cleanPermissions,
+        access_matrix: cleanMatrix,
+        auth_user_id: targetAuthUser.id,
+        must_change_password: false,
+        notes: cleanNotes || "دعوة تفعيل مرسلة من مدير النظام",
+      }, { onConflict: "employee_id" })
+
+      if (upsertErr) {
+        console.error("invite_user app_users upsert error:", upsertErr.message)
+      }
+
+      await supabaseAdmin.from("audit_logs").insert({
+        user_id: caller.id,
+        user_email: caller.email,
+        action: `دعوة مستخدم جديد بالبريد الإلكتروني: ${targetEmail} (${role})`,
+        entity_type: "user_management",
+        entity_id: targetAuthUser.id,
+        details: {
+          email: targetEmail,
+          username: generatedUsername,
+          employee_id: assignedEmployeeId,
+          role,
+          department: resolvedDepartment,
+          has_custom_matrix: Boolean(cleanMatrix),
+        },
+      })
+
+      return new Response(JSON.stringify({
+        success: true,
+        message: "تم إنشاء الحساب وتخصيص الرقم الوظيفي وإرسال رابط الدعوة إلى البريد الإلكتروني بنجاح.",
+        employeeId: assignedEmployeeId,
+        invitationStatus: "sent",
+        user: {
+          id: targetAuthUser.id,
+          email: targetEmail,
+          username: generatedUsername,
+          displayName: resolvedDisplayName,
+          employeeId: assignedEmployeeId,
+          role,
+          department: resolvedDepartment,
+          status: "pending_activation",
+        },
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      })
+    }
+
+    // ─── ACTION: resend_user_invitation (System Admin) ──────────────────────
+    if (action === "resend_user_invitation") {
+      const userId = typeof body.userId === "string" ? body.userId.trim() : ""
+      const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : ""
+
+      let appUser: any = null
+      if (userId) {
+        const { data: byAuth } = await supabaseAdmin
+          .from("app_users")
+          .select("*")
+          .eq("auth_user_id", userId)
+          .maybeSingle()
+        appUser = byAuth
+        if (!appUser) {
+          const { data: byId } = await supabaseAdmin
+            .from("app_users")
+            .select("*")
+            .eq("id", userId)
+            .maybeSingle()
+          appUser = byId
+        }
+      }
+      if (!appUser && rawEmail) {
+        const { data: byMail } = await supabaseAdmin
+          .from("app_users")
+          .select("*")
+          .ilike("email", rawEmail)
+          .maybeSingle()
+        appUser = byMail
+      }
+
+      if (!appUser) {
+        return new Response(JSON.stringify({ error: "المستخدم غير موجود." }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      if (isProtectedUsername(appUser.username) || isProtectedUsername(appUser.email)) {
+        return new Response(JSON.stringify({ error: "غير مصرح: حساب مدير النظام الرئيسي محمي." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      if (appUser.status !== "pending_activation") {
+        return new Response(JSON.stringify({
+          error: "هذا الحساب مفعّل بالفعل أو موقوف ولا يمكن إعادة إرسال دعوة التفعيل له.",
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const targetEmail = String(appUser.email || rawEmail || "").trim().toLowerCase()
+      if (!targetEmail || !EMAIL_REGEX.test(targetEmail)) {
+        return new Response(JSON.stringify({ error: "لا يوجد بريد إلكتروني صالح مرتبط بهذا الحساب." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      let existingAuthUser: any = null
+      if (appUser.auth_user_id) {
+        const { data: uData } = await supabaseAdmin.auth.admin.getUserById(appUser.auth_user_id)
+        existingAuthUser = uData?.user || null
+      }
+      if (!existingAuthUser) {
+        const { data: eData } = (await (supabaseAdmin.auth.admin as any).getUserByEmail?.(targetEmail)) ?? { data: null }
+        existingAuthUser = eData?.user || null
+      }
+
+      if (existingAuthUser?.email_confirmed_at && existingAuthUser?.app_metadata?.status === "active") {
+        return new Response(JSON.stringify({ error: "تم تفعيل هذا الحساب بالفعل." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const appBaseUrl = resolveAppBaseUrl(req)
+      let generatedInviteUrl = ""
+      let targetAuthUser = existingAuthUser
+
+      const { data: inviteData, error: inviteErr } = await supabaseAdmin.auth.admin.generateLink({
+        type: "invite",
+        email: targetEmail,
+        options: {
+          redirectTo: `${appBaseUrl}/?type=invite&email=${encodeURIComponent(targetEmail)}`,
+          data: {
+            name: appUser.display_name || appUser.username,
+            displayName: appUser.display_name || appUser.username,
+            username: appUser.username,
+            employee_id: appUser.employee_id || "",
+          },
+        },
+      })
+      if (!inviteErr && inviteData?.properties?.action_link && inviteData.properties.action_link.includes("verify?token=")) {
+        generatedInviteUrl = inviteData.properties.action_link
+        targetAuthUser = inviteData.user
+      } else if (existingAuthUser && existingAuthUser.app_metadata?.status === "pending_activation") {
+        const { data: recData } = await supabaseAdmin.auth.admin.generateLink({
+          type: "recovery",
+          email: targetEmail,
+          options: {
+            redirectTo: `${appBaseUrl}/?type=invite&email=${encodeURIComponent(targetEmail)}`,
+          },
+        })
+        if (recData?.properties?.action_link && recData.properties.action_link.includes("verify?token=")) {
+          generatedInviteUrl = recData.properties.action_link
+          targetAuthUser = recData.user
+        }
+      }
+
+      if (!generatedInviteUrl || !targetAuthUser) {
+        return new Response(JSON.stringify({ error: "تعذر إعادة توليد رابط دعوة التفعيل لهذا الحساب." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      const mailRes = await sendActivationInviteEmail({
+        toEmail: targetEmail,
+        fullName: appUser.display_name || appUser.username || targetEmail,
+        employeeId: appUser.employee_id || "WH-EMP-NEW",
+        role: appUser.role || "warehouse_employee",
+        department: appUser.department || "المخازن",
+        actionLink: generatedInviteUrl,
+      })
+
+      if (!mailRes.success) {
+        return new Response(JSON.stringify({ error: "فشل إعادة إرسال الدعوة عبر مزود البريد (SMTP)." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        })
+      }
+
+      await supabaseAdmin.from("audit_logs").insert({
+        user_id: caller.id,
+        user_email: caller.email,
+        action: `إعادة إرسال دعوة تفعيل المستخدم عبر Google SMTP: ${targetEmail}`,
+        entity_type: "user_management",
+        entity_id: targetAuthUser.id,
+        details: { email: targetEmail, employee_id: appUser.employee_id },
+      })
+
+      return new Response(JSON.stringify({
+        success: true,
+        message: "تمت إعادة إرسال رابط دعوة التفعيل إلى البريد الإلكتروني بنجاح.",
+        invitationStatus: "sent",
       }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -2484,7 +2968,7 @@ ${recoveryLink}
         targetAuthUser = linkData.user
       } else {
         // Only permit re-sending for unconfirmed pending_activation Auth accounts belonging to this registration
-        const { data: existingData } = await supabaseAdmin.auth.admin.getUserByEmail(targetEmail)
+        const { data: existingData } = (await (supabaseAdmin.auth.admin as any).getUserByEmail?.(targetEmail)) ?? { data: null }
         const existingUser = existingData?.user
         if (existingUser && !existingUser.email_confirmed_at && existingUser.app_metadata?.status === "pending_activation") {
           const { data: recData } = await supabaseAdmin.auth.admin.generateLink({

@@ -7,6 +7,16 @@ describe('Enterprise Directory Authentication & User Provisioning Suite', () => 
     localStorage.clear()
     sessionStorage.clear()
     vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      users: [],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    if (supabase) {
+      vi.spyOn(supabase.functions, 'invoke').mockResolvedValue({
+        data: { success: true, users: [] },
+        error: null,
+      } as any)
+    }
   })
 
   it('1. setLocalSession correctly establishes session for warehouse_staff user', () => {
@@ -33,22 +43,11 @@ describe('Enterprise Directory Authentication & User Provisioning Suite', () => 
     expect(loaded?.user.app_metadata.role).toBe('warehouse_staff')
   })
 
-  it('2. saveUserToCloud preserves existing database password when updating without new password', async () => {
+  it('2. saveUserToCloud never mutates app_users directly from the browser', async () => {
     if (!supabase) return
 
     // Mock supabase select returning existing row with password
-    const updateSpy = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) })
-    const maybeSingleSpy = vi.fn().mockResolvedValue({
-      data: { id: 'usr-target', password: 'ExistingHashedPassword123' },
-      error: null,
-    })
-    const eqSpy = vi.fn().mockReturnValue({ maybeSingle: maybeSingleSpy })
-    const selectSpy = vi.fn().mockReturnValue({ eq: eqSpy })
-
-    vi.spyOn(supabase, 'from').mockReturnValue({
-      select: selectSpy,
-      update: updateSpy,
-    } as any)
+    const fromSpy = vi.spyOn(supabase, 'from')
 
     const updatedUser: LocalUser = {
       id: 'usr-target',
@@ -63,27 +62,13 @@ describe('Enterprise Directory Authentication & User Provisioning Suite', () => 
 
     await saveUserToCloud(updatedUser)
 
-    expect(updateSpy).toHaveBeenCalled()
-    const payloadPassed = updateSpy.mock.calls[0][0]
-    expect(payloadPassed.password).toBeUndefined()
-    expect(payloadPassed.activation_code).toBeUndefined()
+    expect(fromSpy).not.toHaveBeenCalledWith('app_users')
   })
 
-  it('3. saveUserToCloud never transmits password or activation_code even when provided in memory', async () => {
+  it('3. saveUserToCloud never transmits password or activation_code from browser memory', async () => {
     if (!supabase) return
 
-    const updateSpy = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) })
-    const maybeSingleSpy = vi.fn().mockResolvedValue({
-      data: { id: 'usr-target', password: 'OldPassword123' },
-      error: null,
-    })
-    const eqSpy = vi.fn().mockReturnValue({ maybeSingle: maybeSingleSpy })
-    const selectSpy = vi.fn().mockReturnValue({ eq: eqSpy })
-
-    vi.spyOn(supabase, 'from').mockReturnValue({
-      select: selectSpy,
-      update: updateSpy,
-    } as any)
+    const fromSpy = vi.spyOn(supabase, 'from')
 
     const userWithNewPassword: LocalUser = {
       id: 'usr-target',
@@ -98,10 +83,7 @@ describe('Enterprise Directory Authentication & User Provisioning Suite', () => 
 
     await saveUserToCloud(userWithNewPassword)
 
-    expect(updateSpy).toHaveBeenCalled()
-    const payloadPassed = updateSpy.mock.calls[0][0]
-    expect(payloadPassed.password).toBeUndefined()
-    expect(payloadPassed.activation_code).toBeUndefined()
+    expect(fromSpy).not.toHaveBeenCalledWith('app_users')
   })
 
   it('4. setLocalSession and getLocalSession strictly assign system_admin to founder marwan-desouky', () => {
@@ -130,8 +112,7 @@ describe('Enterprise Directory Authentication & User Provisioning Suite', () => 
   it('5. saveUserToCloud strictly skips protected account marwan-desouky without making network calls', async () => {
     if (!supabase) return
 
-    const selectSpy = vi.fn()
-    vi.spyOn(supabase, 'from').mockReturnValue({ select: selectSpy } as any)
+    const invokeSpy = vi.spyOn(supabase.functions, 'invoke')
 
     const founderUser: LocalUser = {
       id: 'usr-admin-marwan',
@@ -146,6 +127,6 @@ describe('Enterprise Directory Authentication & User Provisioning Suite', () => 
 
     await saveUserToCloud(founderUser)
 
-    expect(selectSpy).not.toHaveBeenCalled()
+    expect(invokeSpy).not.toHaveBeenCalled()
   })
 })

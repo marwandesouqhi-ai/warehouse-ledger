@@ -304,7 +304,7 @@ serve(async (req: Request) => {
 
     // 3. Action: Invite new user (deprecated legacy path restricted)
     return new Response(JSON.stringify({
-      error: "تم إيقاف مسار الدعوات القديم بالأدوار الملغاة (viewer/editor/admin). يُرجى توجيه الموظف للتقديم عبر بوت تيليجرام واعتماد طلبه من صفحة إدارة المستخدمين لإصدار الرقم الوظيفي ودعوة التفعيل الرسمية.",
+      error: "تم إيقاف مسار الدعوات القديم بالأدوار الملغاة (viewer/editor/admin). يُرجى استخدام مسار الدعوات المعتمد من صفحة إدارة المستخدمين عبر مدير النظام (admin-users).",
     }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

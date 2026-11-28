@@ -342,7 +342,7 @@ serve(async (req: Request) => {
     const password = body.password
 
     // 1. Validate Identifier format with allowlist
-    if (!rawIdentifier || typeof rawIdentifier !== "string" || !password || typeof password !== "string") {
+    if (!rawIdentifier || typeof rawIdentifier !== "string" || !password || typeof password !== "string" || password.length > 128) {
       return new Response(JSON.stringify({ error: GENERIC_LOGIN_ERROR }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
