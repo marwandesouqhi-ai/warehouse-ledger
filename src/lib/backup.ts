@@ -214,7 +214,7 @@ export function formatBackupTimestamp(isoString?: string | null): string {
   try {
     const d = new Date(isoString)
     if (Number.isNaN(d.getTime())) return isoString
-    return new Intl.DateTimeFormat('ar-EG', {
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(d)

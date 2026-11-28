@@ -45,7 +45,7 @@ export default function TelegramBotPage({ session }: TelegramBotPageProps) {
     )) || 'مدير النظام'
 
   const [previewTime] = useState(() =>
-    new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+    new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
   )
 
   // Load settings on mount

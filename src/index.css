@@ -227,6 +227,23 @@
 :root:not([data-theme='dark']) [style*='color: rgb(239, 68, 68)'] { color: #b91c1c !important; }
 :root:not([data-theme='dark']) [style*='color: rgb(245, 158, 11)'] { color: #b45309 !important; }
 
+/* Light theme contrast (WCAG AA 4.5:1 on white): darker shades for utility status colors */
+:root:not([data-theme='dark']) .text-emerald-500,
+:root:not([data-theme='dark']) .text-emerald-600 { color: #047857; }
+:root:not([data-theme='dark']) .text-amber-500,
+:root:not([data-theme='dark']) .text-amber-600 { color: #b45309; }
+:root:not([data-theme='dark']) .text-red-500,
+:root:not([data-theme='dark']) .text-red-600,
+:root:not([data-theme='dark']) .text-rose-600 { color: #b91c1c; }
+:root:not([data-theme='dark']) .text-blue-400,
+:root:not([data-theme='dark']) .text-blue-500,
+:root:not([data-theme='dark']) .text-blue-600 { color: #1d4ed8; }
+:root:not([data-theme='dark']) .text-sky-600 { color: #0369a1; }
+:root:not([data-theme='dark']) .text-cyan-500 { color: #0e7490; }
+:root:not([data-theme='dark']) .text-purple-500 { color: #6d28d9; }
+:root:not([data-theme='dark']) .text-teal-600 { color: #0f766e; }
+:root:not([data-theme='dark']) .text-indigo-600 { color: #4338ca; }
+
 html {
   background:
     radial-gradient(circle at 8% 0%, var(--accent-subtle) 0, transparent 28rem),

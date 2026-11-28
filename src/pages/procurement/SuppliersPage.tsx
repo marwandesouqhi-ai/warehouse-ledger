@@ -335,7 +335,7 @@ export default function SuppliersPage({ session }: SuppliersPageProps) {
             <span className="purchases-kpi-label">إجمالي الموردين</span>
           </div>
           <div className="purchases-kpi-val">
-            {kpis.total.toLocaleString('ar-EG')}
+            {kpis.total.toLocaleString('en-US')}
           </div>
           <span className="purchases-kpi-sub">سجل الموردين المعتمدين</span>
         </div>
@@ -346,7 +346,7 @@ export default function SuppliersPage({ session }: SuppliersPageProps) {
             <span className="purchases-kpi-label">موردون نشطون</span>
           </div>
           <div className="purchases-kpi-val">
-            {kpis.active.toLocaleString('ar-EG')}
+            {kpis.active.toLocaleString('en-US')}
           </div>
           <span className="purchases-kpi-sub">مؤهلون لأوامر الشراء والعروض</span>
         </div>
@@ -357,7 +357,7 @@ export default function SuppliersPage({ session }: SuppliersPageProps) {
             <span className="purchases-kpi-label">بانتظار الاعتماد</span>
           </div>
           <div className="purchases-kpi-val">
-            {kpis.underReview.toLocaleString('ar-EG')}
+            {kpis.underReview.toLocaleString('en-US')}
           </div>
           <span className="purchases-kpi-sub">موردون تحت المراجعة الفنية</span>
         </div>

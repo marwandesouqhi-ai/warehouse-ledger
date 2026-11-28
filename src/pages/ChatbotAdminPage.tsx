@@ -322,7 +322,7 @@ export default function ChatbotAdminPage({ session }: ChatbotAdminPageProps) {
                 rows={3}
                 value={customDirectives}
                 onChange={(e) => setCustomDirectives(e.target.value)}
-                className="w-full p-2 border rounded text-xs bg-background leading-normal font-sans"
+                aria-label="توجيهات مخصصة للمساعد الذكي" className="w-full p-2 border rounded text-xs bg-background leading-normal font-sans"
               />
               {saveDirectivesNotice && (
                 <span className="text-[13px] text-emerald-600 block">{saveDirectivesNotice}</span>
@@ -365,7 +365,7 @@ export default function ChatbotAdminPage({ session }: ChatbotAdminPageProps) {
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-muted p-12 text-center">
                   <Code2 size={48} className="opacity-30 mb-2" />
-                  <h4 className="text-sm font-semibold text-ink">بانتظار طلبك البرمجي</h4>
+                  <h3 className="text-sm font-semibold text-ink">بانتظار طلبك البرمجي</h3>
                   <p className="text-xs text-muted max-w-sm mt-1">
                     اكتب في المحرر ما ترغب في تعديله أو إنشائه في قاعدة البيانات أو الباك إند واضغط "توليد الكود".
                   </p>

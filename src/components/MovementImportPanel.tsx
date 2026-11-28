@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import type { Session } from '@supabase/supabase-js'
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, RotateCcw } from 'lucide-react'
 
@@ -81,7 +82,7 @@ export default function MovementImportPanel({ onImport, session }: MovementImpor
 
             const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '', raw: true })
             if (rows.length > MAX_IMPORT_ROWS) {
-                throw new Error(`عدد صفوف الملف (${rows.length.toLocaleString('ar-EG')}) يتجاوز الحد الأقصى المسموح به (${MAX_IMPORT_ROWS.toLocaleString('ar-EG')} صف).`)
+                throw new Error(`عدد صفوف الملف (${rows.length.toLocaleString('en-US')}) يتجاوز الحد الأقصى المسموح به (${MAX_IMPORT_ROWS.toLocaleString('en-US')} صف).`)
             }
 
             const normalized = normalizeExcelDates(rows, XLSX)
@@ -125,7 +126,7 @@ export default function MovementImportPanel({ onImport, session }: MovementImpor
         setIsImporting(true)
         try {
             const result = await onImport(preview)
-            setNotice(`تمت الإضافة: ${result.added.toLocaleString('ar-EG')} حركة. الصفوف المكررة التي تم تخطيها: ${result.skipped.toLocaleString('ar-EG')}.`)
+            setNotice(`تمت الإضافة: ${result.added.toLocaleString('en-US')} حركة. الصفوف المكررة التي تم تخطيها: ${result.skipped.toLocaleString('en-US')}.`)
             setPreview([])
             setValidationStats(null)
             setFileName('')
@@ -173,10 +174,10 @@ export default function MovementImportPanel({ onImport, session }: MovementImpor
                 <div className="card-surface p-4 flex flex-col gap-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-4 text-sm">
-                            <span>إجمالي صفوف الملف: <strong>{validationStats.totalRows.toLocaleString('ar-EG')}</strong></span>
-                            <span className="text-good font-bold">المقبولة: {validationStats.validCount.toLocaleString('ar-EG')}</span>
+                            <span>إجمالي صفوف الملف: <strong>{validationStats.totalRows.toLocaleString('en-US')}</strong></span>
+                            <span className="text-good font-bold">المقبولة: {validationStats.validCount.toLocaleString('en-US')}</span>
                             {validationStats.rejectedRows.length > 0 && (
-                                <span className="text-bad font-bold">المرفوضة: {validationStats.rejectedRows.length.toLocaleString('ar-EG')}</span>
+                                <span className="text-bad font-bold">المرفوضة: {validationStats.rejectedRows.length.toLocaleString('en-US')}</span>
                             )}
                         </div>
                         {validationStats.rejectedRows.length > 0 && (
@@ -186,7 +187,7 @@ export default function MovementImportPanel({ onImport, session }: MovementImpor
                                 onClick={handleDownloadErrorReport}
                                 title="تحميل تقرير تفصيلي بأرقام الصفوف وأسباب الرفض بصيغة CSV"
                             >
-                                <Download size={15} /> تحميل تقرير الصفوف المرفوضة ({validationStats.rejectedRows.length.toLocaleString('ar-EG')})
+                                <Download size={15} /> تحميل تقرير الصفوف المرفوضة ({validationStats.rejectedRows.length.toLocaleString('en-US')})
                             </button>
                         )}
                     </div>
@@ -198,7 +199,7 @@ export default function MovementImportPanel({ onImport, session }: MovementImpor
                     <div className="section-head import-preview-head">
                         <div>
                             <h3>معاينة قبل الدمج</h3>
-                            <span>{preview.length.toLocaleString('ar-EG')} صف صالح للإضافة، والسجل الحالي لن يُستبدل</span>
+                            <span>{preview.length.toLocaleString('en-US')} صف صالح للإضافة، والسجل الحالي لن يُستبدل</span>
                         </div>
                         <div className="headline-actions">
                             <button type="button" className="secondary-btn" onClick={() => { setPreview([]); setFileName('') }}>
@@ -217,7 +218,7 @@ export default function MovementImportPanel({ onImport, session }: MovementImpor
                             <tbody>
                                 {preview.slice(0, 8).map((movement: FixtureMovement) => (
                                     <tr key={movement.id}>
-                                        <td>{movement.date || '—'}</td>
+                                        <td>{formatDateDMY(movement.date)}</td>
                                         <td>{movement.item}</td>
                                         <td>{movement.from || '—'}</td>
                                         <td>{movement.to || '—'}</td>

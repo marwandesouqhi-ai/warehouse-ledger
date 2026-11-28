@@ -64,7 +64,9 @@ export function AccessibleDialog({
       Array.from(hostElement.parentElement.children).forEach((child) => {
         if (child !== hostElement && !child.contains(hostElement)) {
           if (!child.hasAttribute('aria-hidden')) {
+            if (child.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
             child.setAttribute('aria-hidden', 'true')
+            child.setAttribute('inert', '')
             rootSiblings.push(child as HTMLElement)
           }
         }
@@ -91,6 +93,7 @@ export function AccessibleDialog({
       clearTimeout(timer)
       rootSiblings.forEach((child) => {
         child.removeAttribute('aria-hidden')
+        child.removeAttribute('inert')
       })
       if (previousActiveElement.current && typeof previousActiveElement.current.focus === 'function') {
         previousActiveElement.current.focus()

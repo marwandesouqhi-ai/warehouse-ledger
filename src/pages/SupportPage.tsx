@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, type ChangeEvent, type FormEvent } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import { Link } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import {
@@ -218,7 +219,7 @@ export default function SupportPage({ session }: SupportPageProps) {
       ticket.attachment_name || ticket.attachment_url
         ? `📎 *مرفقات:* تم إرفاق ملف (${ticket.attachment_name || 'صورة'}) ومتاح للمسؤولين بالسيستم.`
         : `📎 *المرفقات:* لا توجد مرفقات.`,
-      `⏱️ *وقت التسجيل:* ${new Date(ticket.created_at).toLocaleString('ar-EG')}`,
+      `⏱️ *وقت التسجيل:* ${new Date(ticket.created_at).toLocaleString('ar-EG-u-nu-latn')}`,
     ].filter(Boolean)
     return lines.join('\n')
   }
@@ -227,7 +228,7 @@ export default function SupportPage({ session }: SupportPageProps) {
     return `مركز الدعم الفني - نظام إدارة المخازن (Warehouse Ledger)
 ===================================================
 رقم التذكرة: #${ticket.ticket_number}
-تاريخ البلاغ: ${new Date(ticket.created_at).toLocaleString('ar-EG')}
+تاريخ البلاغ: ${new Date(ticket.created_at).toLocaleString('ar-EG-u-nu-latn')}
 
 بيانات الموظف والقسم:
 --------------------
@@ -443,7 +444,7 @@ ${ticket.attachment_name ? `مرفق مسجل: ${ticket.attachment_name}` : 'ل�
     const safeDept = escapeHtml(ticket.department)
     const safePriority = escapeHtml(ticket.priority)
     const safeCategory = escapeHtml(ticket.category)
-    const safeCreated = escapeHtml(new Date(ticket.created_at).toLocaleString('ar-EG'))
+    const safeCreated = escapeHtml(new Date(ticket.created_at).toLocaleString('ar-EG-u-nu-latn'))
     const safeStatus = escapeHtml(ticket.status)
     const safeSubject = escapeHtml(ticket.subject)
     const safeDescription = escapeHtml(ticket.description)
@@ -1478,7 +1479,7 @@ ${ticket.attachment_name ? `مرفق مسجل: ${ticket.attachment_name}` : 'ل�
 
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', opacity: 0.7, borderTop: '1px solid var(--line, #e2e8f0)', paddingTop: '4px' }}>
                         <span>{t.department}</span>
-                        <span>{new Date(t.created_at).toLocaleDateString('ar-EG')}</span>
+                        <span>{formatDateDMY(t.created_at)}</span>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
@@ -1713,7 +1714,7 @@ ${ticket.attachment_name ? `مرفق مسجل: ${ticket.attachment_name}` : 'ل�
 
                   {/* Status Filter */}
                   <select
-                    value={adminStatusFilter}
+                    aria-label="تصفية التذاكر حسب الحالة" value={adminStatusFilter}
                     onChange={(e) => setAdminStatusFilter(e.target.value)}
                     style={{
                       padding: '6px 10px',
@@ -1731,7 +1732,7 @@ ${ticket.attachment_name ? `مرفق مسجل: ${ticket.attachment_name}` : 'ل�
 
                   {/* Dept Filter */}
                   <select
-                    value={adminDeptFilter}
+                    aria-label="تصفية التذاكر حسب القسم" value={adminDeptFilter}
                     onChange={(e) => setAdminDeptFilter(e.target.value)}
                     style={{
                       padding: '6px 10px',
@@ -1846,7 +1847,7 @@ ${ticket.attachment_name ? `مرفق مسجل: ${ticket.attachment_name}` : 'ل�
                           </span>
                         </td>
                         <td style={{ padding: '10px 12px', fontSize: '11px', opacity: 0.7 }}>
-                          {new Date(t.created_at).toLocaleDateString('ar-EG')}
+                          {formatDateDMY(t.created_at)}
                         </td>
                         <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -1979,7 +1980,7 @@ ${ticket.attachment_name ? `مرفق مسجل: ${ticket.attachment_name}` : 'ل�
               </div>
               <div>
                 <span style={{ opacity: 0.6, display: 'block' }}>التاريخ:</span>
-                <span>{new Date(selectedTicket.created_at).toLocaleString('ar-EG')}</span>
+                <span>{new Date(selectedTicket.created_at).toLocaleString('ar-EG-u-nu-latn')}</span>
               </div>
               <div>
                 <span style={{ opacity: 0.6, display: 'block' }}>هاتف / كود:</span>

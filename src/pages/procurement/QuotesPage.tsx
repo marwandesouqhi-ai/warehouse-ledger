@@ -1,5 +1,5 @@
 import { canAddDepartment, canPageAction, isSystemAdmin } from '../../lib/permissions'
-import { getCairoDateString } from '../../lib/dateUtils'
+import { formatDateDMY, getCairoDateString } from '../../lib/dateUtils'
 import { useState, useEffect, useMemo } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AccessibleDialog } from '../../components/AccessibleDialog'
@@ -28,6 +28,7 @@ import {
   markPoReceivedRpc,
   markPoInvoicedRpc,
   createPurchaseRequest,
+  recordApprovalRpc,
   type PurchaseRequest,
   type SupplierQuote,
   type PurchaseOrder,
@@ -179,7 +180,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
         user: session?.user,
       })
 
-      setSuccessMessage(`تم إنشاء طلب الشراء بنجاح! رقم الطلب: «${created.request_no}» بمبلغ تقديري ${totalReqEstimatedValue.toLocaleString('ar-EG')} ج.م.`)
+      setSuccessMessage(`تم إنشاء طلب الشراء بنجاح! رقم الطلب: «${created.request_no}» بمبلغ تقديري ${totalReqEstimatedValue.toLocaleString('en-US')} ج.م.`)
       setIsCreateRequestModalOpen(false)
       setReqJustification('')
       setReqItems([{ item_name: '', quantity: 1, unit: 'قطعة', estimated_price: 0 }])
@@ -192,6 +193,31 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
       setCreateReqError(err instanceof Error ? err.message : 'تعذر إنشاء طلب الشراء.')
     } finally {
       setCreateReqSubmitting(false)
+    }
+  }
+
+  const [approving, setApproving] = useState(false)
+  async function handleApproveRequest(req: PurchaseRequest) {
+    if (approving) return
+    setApproving(true)
+    setError('')
+    try {
+      const steps = (req.approvals || []).filter((a) => a.decision === 'pending').sort((a, b) => a.step_no - b.step_no)
+      if (steps.length === 0) throw new Error('لا توجد خطوات اعتماد معلقة لهذا الطلب.')
+      for (const step of steps) {
+        await recordApprovalRpc(req.id, step.step_no, 'approved', 'اعتماد من مدير النظام')
+      }
+      await logAuditEvent({
+        action: `اعتماد طلب الشراء ${req.request_no}`,
+        entity_type: 'purchase_request',
+        entity_id: req.id,
+        details: { request_no: req.request_no, steps: steps.length },
+      })
+      await loadInitialData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر اعتماد طلب الشراء.')
+    } finally {
+      setApproving(false)
     }
   }
 
@@ -462,7 +488,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
             onClick={() => void loadInitialData()}
             disabled={loading}
             className="quotes-refresh-btn"
-            aria-label="تحديث بيانات عروض الأسعار"
+            aria-label="تحديث البيانات: عروض الأسعار"
           >
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
             <span>{loading ? 'جاري التحميل...' : 'تحديث البيانات'}</span>
@@ -558,6 +584,11 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
                     <span className="badge ok">معتمد ومؤهل للتعاقد</span>
                   ) : (
                     <span className="badge info">قيد المراجعة / مسودة</span>
+                  )}
+                  {selectedRequest.status === 'pending' && isSystemAdmin(session) && (
+                    <button type="button" className="primary-btn" disabled={approving} onClick={() => void handleApproveRequest(selectedRequest)}>
+                      {approving ? 'جارٍ الاعتماد...' : 'اعتماد الطلب'}
+                    </button>
                   )}
                 </div>
               </div>
@@ -784,7 +815,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
                         {po.po_no}
                       </div>
                       <div className="font-xs text-muted">
-                        حرر بتاريخ: {po.created_at?.slice(0, 10)}
+                        حرر بتاريخ: {formatDateDMY(po.created_at)}
                       </div>
                     </td>
                     <td>
@@ -798,7 +829,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
                       {formatCurrency(po.total, currency)}
                     </td>
                     <td className="text-center font-sm">
-                      {po.expected_delivery_date || '—'}
+                      {formatDateDMY(po.expected_delivery_date)}
                     </td>
                     <td className="text-center">
                       {po.status === 'open' && (
@@ -821,7 +852,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
                             type="button"
                             className="secondary-btn quotes-btn-choose"
                             onClick={() => handleMarkReceived(po)}
-                            aria-label={`تأكيد استلام أمر الشراء ${po.po_no}`}
+                            aria-label={`تأكيد الاستلام: أمر الشراء ${po.po_no}`}
                           >
                             تأكيد الاستلام
                           </button>
@@ -1006,7 +1037,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setIsCreateRequestModalOpen(false)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>
@@ -1193,7 +1224,7 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
                 <div className="flex justify-between items-center pt-2 border-t text-xs">
                   <span className="text-muted">إجمالي التكلفة التقديرية للطلب:</span>
                   <strong className="text-sm font-bold text-emerald-600">
-                    {totalReqEstimatedValue.toLocaleString('ar-EG')} ج.م
+                    {totalReqEstimatedValue.toLocaleString('en-US')} ج.م
                   </strong>
                 </div>
               </div>

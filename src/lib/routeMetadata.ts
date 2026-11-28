@@ -109,7 +109,7 @@ export const ROUTE_METADATA_MAP: Record<string, RouteMeta> = {
   '/settings': {
     path: '/settings',
     title: 'إعدادات المؤسسة والنظام',
-    subtitle: 'تخصيص بيانات الجامعة أو المؤسسة والمظهر والمظهر الداكن',
+    subtitle: 'تخصيص بيانات الجامعة أو المؤسسة والمظهر الداكن',
     breadcrumbs: [{ label: 'الرئيسية', to: '/' }, { label: 'إعدادات المؤسسة' }],
   },
   '/requests': {

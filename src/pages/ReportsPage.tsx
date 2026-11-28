@@ -474,7 +474,7 @@ export default function ReportsPage({
                             </div>
                           </td>
                           <td style={{ textAlign: 'center' }}>
-                            <span className="qty-in-tag" dir="ltr">+{qty.toLocaleString('ar-EG')}</span>
+                            <span className="qty-in-tag" dir="ltr">+{qty.toLocaleString('en-US')}</span>
                           </td>
                           <td style={{ textAlign: 'left' }}>
                             <span className="font-mono text-ink font-semibold" dir="ltr">
@@ -781,7 +781,7 @@ export default function ReportsPage({
                     setInventoryModalWarehouse(warehouse)
                   }}
                   title={`معاينة وطباعة محضر الجرد الرسمي A4 لكشف ${warehouse.name}`}
-                  aria-label={`معاينة وطباعة كشف ${warehouse.name}`}
+                  aria-label={`محضر الجرد (A4): معاينة وطباعة كشف ${warehouse.name}`}
                 >
                   <Printer size={13} /> محضر الجرد (A4)
                 </button>
@@ -791,7 +791,7 @@ export default function ReportsPage({
                   className="secondary-btn reports-wh-btn-main"
                   onClick={() => void exportCustodyToExcel(warehouse.name, whItems, currency)}
                   title={`تصدير كشف Excel بالبنود والإجماليات لـ ${warehouse.name}`}
-                  aria-label={`تصدير كشف Excel ${warehouse.name}`}
+                  aria-label={`تصدير Excel: كشف ${warehouse.name}`}
                 >
                   <FileSpreadsheet size={13} /> تصدير Excel
                 </button>
@@ -1042,7 +1042,7 @@ export default function ReportsPage({
         </header>
 
         <div className="print-doc-title-banner">
-          <h1 className="print-main-title">محضر جرد وإثبات العهدة والأصول المستديمة</h1>
+          <h2 className="print-main-title">محضر جرد وإثبات العهدة والأصول المستديمة</h2>
           <div className="print-sub-title">
             طبقاً للائحة المخازن والمشتريات الحكومية وقواعد حصر وتدقيق الأصول التخصصية
           </div>

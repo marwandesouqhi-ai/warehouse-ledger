@@ -113,8 +113,8 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
             <span>إجمالي بنود العهدة المسجلة</span>
             <Package size={17} />
           </div>
-          <strong className="kpi-big-num">{overallStats.totalItems.toLocaleString('ar-EG')} بند</strong>
-          <small className="kpi-mini-sub">{overallStats.totalUnits.toLocaleString('ar-EG')} قطعة / جهاز فعلي</small>
+          <strong className="kpi-big-num">{overallStats.totalItems.toLocaleString('en-US')} بند</strong>
+          <small className="kpi-mini-sub">{overallStats.totalUnits.toLocaleString('en-US')} قطعة / جهاز فعلي</small>
         </div>
 
         <div className="custody-kpi-card card-surface tone-blue">
@@ -124,7 +124,7 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
           </div>
           <strong className="kpi-big-num">{overallStats.healthyRatio}%</strong>
           <small className="kpi-mini-sub">
-            {(overallStats.excellent + overallStats.good).toLocaleString('ar-EG')} صنف بحالة ممتازة وجيدة
+            {(overallStats.excellent + overallStats.good).toLocaleString('en-US')} صنف بحالة ممتازة وجيدة
           </small>
         </div>
 
@@ -134,7 +134,7 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
             <AlertTriangle size={17} />
           </div>
           <strong className="kpi-big-num">
-            {(overallStats.maintenance + overallStats.damaged).toLocaleString('ar-EG')} صنف
+            {(overallStats.maintenance + overallStats.damaged).toLocaleString('en-US')} صنف
           </strong>
           <small className="kpi-mini-sub">
             {overallStats.maintenance} قيد الصيانة • {overallStats.damaged} كهنة وتالف
@@ -237,7 +237,7 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
                   <CheckCircle2 size={16} /> ممتازة (جاهزة للعمل)
                 </div>
                 <div className="text-lg font-bold text-ink mt-1">
-                  {overallStats.excellent.toLocaleString('ar-EG')} صنف
+                  {overallStats.excellent.toLocaleString('en-US')} صنف
                 </div>
               </div>
 
@@ -246,7 +246,7 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
                   <ShieldCheck size={16} /> جيدة (تعمل بكفاءة)
                 </div>
                 <div className="text-lg font-bold text-ink mt-1">
-                  {overallStats.good.toLocaleString('ar-EG')} صنف
+                  {overallStats.good.toLocaleString('en-US')} صنف
                 </div>
               </div>
 
@@ -255,7 +255,7 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
                   <Wrench size={16} /> تتطلب صيانة / فحص
                 </div>
                 <div className="text-lg font-bold text-ink mt-1">
-                  {overallStats.maintenance.toLocaleString('ar-EG')} صنف
+                  {overallStats.maintenance.toLocaleString('en-US')} صنف
                 </div>
               </div>
 
@@ -264,7 +264,7 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
                   <Ban size={16} /> تالفة / كهنة
                 </div>
                 <div className="text-lg font-bold text-ink mt-1">
-                  {overallStats.damaged.toLocaleString('ar-EG')} صنف
+                  {overallStats.damaged.toLocaleString('en-US')} صنف
                 </div>
               </div>
             </div>

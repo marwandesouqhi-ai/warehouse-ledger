@@ -308,7 +308,7 @@ export const InventorySettlementModal: React.FC<InventorySettlementModalProps> =
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isSaving, isDirty])
 
-  const todayArabic = new Intl.DateTimeFormat('ar-EG', {
+  const todayArabic = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',

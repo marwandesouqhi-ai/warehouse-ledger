@@ -10,18 +10,21 @@ import {
 import type { FixtureMovement } from '../lib/fixture'
 import type { CustodyItem } from '../lib/custody'
 import { WAREHOUSES } from '../lib/custody'
+import { parseDateToTimestamp } from '../lib/dateUtils'
 
 type InventoryAnalyticsPageProps = {
   session?: Session | null
   movements?: FixtureMovement[]
   custodyItems?: CustodyItem[]
   currency?: string
+  loading?: boolean
 }
 
 export default function InventoryAnalyticsPage({
   movements = [],
   custodyItems = [],
   currency = 'EGP',
+  loading = false,
 }: InventoryAnalyticsPageProps) {
 
   const formatMoney = (val: number) => formatCurrency(val, currency)
@@ -83,8 +86,10 @@ export default function InventoryAnalyticsPage({
     const months: Record<string, { month: string; inQty: number; outQty: number; inVal: number; count: number }> = {}
 
     movements.forEach((m) => {
-      const dateStr = m.date || '2026-10-01'
-      const ym = dateStr.slice(0, 7) // YYYY-MM
+      const ts = parseDateToTimestamp(m.date)
+      if (!ts) return
+      const d = new Date(ts)
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` // YYYY-MM
       if (!months[ym]) {
         months[ym] = { month: ym, inQty: 0, outQty: 0, inVal: 0, count: 0 }
       }
@@ -131,8 +136,15 @@ export default function InventoryAnalyticsPage({
         </div>
       </header>
 
+      {loading && movements.length === 0 && custodyItems.length === 0 ? (
+        <div className="card-surface text-center p-8 text-muted" role="status" aria-live="polite">
+          جارٍ تحميل البيانات...
+        </div>
+      ) : (
+      <>
+
       {/* KPI Cards */}
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-fit">
         <div className="card-surface kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">قيمة المخزون الإجمالية</span>
@@ -156,8 +168,8 @@ export default function InventoryAnalyticsPage({
             <span className="kpi-label">صافي الوحدات بالمستودعات</span>
             <span className="badge-pill">رصيد متاح</span>
           </div>
-          <div className="kpi-value text-cyan-500">{stats.netUnits.toLocaleString('ar-EG')}</div>
-          <div className="kpi-sub">من أصل {stats.totalInQty.toLocaleString('ar-EG')} وحدة واردة</div>
+          <div className="kpi-value text-cyan-500">{stats.netUnits.toLocaleString('en-US')}</div>
+          <div className="kpi-sub">من أصل {stats.totalInQty.toLocaleString('en-US')} وحدة واردة</div>
         </div>
 
         <div className="card-surface kpi-card">
@@ -279,7 +291,7 @@ export default function InventoryAnalyticsPage({
                 <span className="text-xs px-2 py-0.5 rounded bg-muted/40">{wh.shortName}</span>
               </div>
               <div className="text-xs text-muted mb-2">{wh.building}</div>
-              <div className="text-lg font-bold text-primary mb-1">{wh.totalUnits.toLocaleString('ar-EG')} وحدة</div>
+              <div className="text-lg font-bold text-primary mb-1">{wh.totalUnits.toLocaleString('en-US')} وحدة</div>
               <div className="text-xs text-muted">{wh.count} صنف مسجل بالعهدة</div>
               {wh.totalValue > 0 && (
                 <div className="mt-2 text-xs font-semibold text-emerald-600">
@@ -290,7 +302,8 @@ export default function InventoryAnalyticsPage({
           ))}
         </div>
       </div>
+      </>
+      )}
     </section>
   )
 }
-

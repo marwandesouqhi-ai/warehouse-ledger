@@ -307,7 +307,7 @@ export async function validateChosenPasswordAsync(password: string | null | unde
   if (password) {
     const leakCheck = await checkLeakedPassword(password)
     if (leakCheck.pwned) {
-      const timesText = leakCheck.count && leakCheck.count > 1 ? ` (ظهرت ${leakCheck.count.toLocaleString('ar-EG')} مرة في تسريبات سابقة)` : ''
+      const timesText = leakCheck.count && leakCheck.count > 1 ? ` (ظهرت ${leakCheck.count.toLocaleString('en-US')} مرة في تسريبات سابقة)` : ''
       return {
         valid: false,
         error: `كلمة المرور هذه غير آمنة؛ تم رصدها ضمن قواعد بيانات الحسابات المسربة عالمياً${timesText}. يرجى اختيار كلمة مرور قوية وفريدة.`,

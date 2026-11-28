@@ -1,4 +1,5 @@
 import { canAddDepartment, isSystemAdmin } from '../lib/permissions'
+import { formatDateDMY } from '../lib/dateUtils'
 import { useState, useEffect, useMemo, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AccessibleDialog } from '../components/AccessibleDialog'
@@ -193,7 +194,7 @@ export default function AssetHistoryPage({ session }: AssetHistoryPageProps) {
       {successMessage && (
         <div className="inline-message success flex items-center justify-between">
           <span>{successMessage}</span>
-          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')}>
+          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')} aria-label="إغلاق التنبيه">
             <X size={14} />
           </button>
         </div>
@@ -310,7 +311,7 @@ export default function AssetHistoryPage({ session }: AssetHistoryPageProps) {
                       <td>
                         <div className="text-xs font-medium">{m.performed_by || 'أمين المستودع'}</div>
                         <time className="text-xs text-muted block">
-                          {new Date(m.performed_at).toLocaleDateString('ar-EG')}
+                          {formatDateDMY(m.performed_at)}
                         </time>
                       </td>
                       <td className="text-center">
@@ -349,7 +350,7 @@ export default function AssetHistoryPage({ session }: AssetHistoryPageProps) {
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setIsAddModalOpen(false)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>

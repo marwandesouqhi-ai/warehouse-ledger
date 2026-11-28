@@ -71,7 +71,7 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
   // Form
   const [department, setDepartment] = useState(DEPARTMENTS[0])
   const [category, setCategory] = useState(CATEGORIES[0])
-  const [allocatedAmount, setAllocatedAmount] = useState<number | ''>(500000)
+  const [allocatedAmount, setAllocatedAmount] = useState<number | ''>('')
   const [notes, setNotes] = useState('')
 
   const isAdmin = isSystemAdmin(session)
@@ -212,7 +212,7 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
           <select
             value={fiscalYear}
             onChange={(e) => setFiscalYear(Number(e.target.value))}
-            className="p-2 border rounded font-bold text-primary bg-background"
+            aria-label="السنة المالية" className="p-2 border rounded font-bold text-primary bg-background"
           >
             <option value={2024}>السنة المالية 2024</option>
             <option value={2025}>السنة المالية 2025</option>
@@ -236,14 +236,14 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
       {successMessage && (
         <div className="inline-message success flex items-center justify-between">
           <span>{successMessage}</span>
-          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')}>
+          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')} aria-label="إغلاق التنبيه">
             <X size={14} />
           </button>
         </div>
       )}
 
       {/* KPI Cards */}
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-fit">
         <div className="card-surface kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">إجمالي الميزانية المعتمدة</span>
@@ -410,7 +410,7 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setIsAddModalOpen(false)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>
@@ -511,7 +511,7 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setEditingPlan(null)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>

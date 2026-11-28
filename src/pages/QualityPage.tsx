@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../lib/dateUtils'
 import { isSystemAdmin } from '../lib/permissions'
 import { useState, useMemo } from 'react'
 import {
@@ -143,17 +144,17 @@ export default function QualityPage({ movements, onInspect, session }: QualityPa
         <div className="quality-summary error">
           <AlertCircle size={18} />
           <span>أخطاء</span>
-          <strong>{counts.error === 0 ? '0' : counts.error.toLocaleString('ar-EG')}</strong>
+          <strong>{counts.error === 0 ? '0' : counts.error.toLocaleString('en-US')}</strong>
         </div>
         <div className="quality-summary warn">
           <ShieldAlert size={18} />
           <span>تحذيرات</span>
-          <strong>{counts.warn === 0 ? '0' : counts.warn.toLocaleString('ar-EG')}</strong>
+          <strong>{counts.warn === 0 ? '0' : counts.warn.toLocaleString('en-US')}</strong>
         </div>
         <div className="quality-summary info">
           <Info size={18} />
           <span>ملاحظات</span>
-          <strong>{counts.info === 0 ? '0' : counts.info.toLocaleString('ar-EG')}</strong>
+          <strong>{counts.info === 0 ? '0' : counts.info.toLocaleString('en-US')}</strong>
         </div>
       </div>
 
@@ -161,7 +162,7 @@ export default function QualityPage({ movements, onInspect, session }: QualityPa
         <div className="section-head quality-findings-head flex-wrap gap-3">
           <div>
             <h3>نتائج الفحص</h3>
-            <span>{visibleFindings.length.toLocaleString('ar-EG')} تنبيه مطابق</span>
+            <span>{visibleFindings.length.toLocaleString('en-US')} تنبيه مطابق</span>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="input-search-wrap">
@@ -240,7 +241,7 @@ export default function QualityPage({ movements, onInspect, session }: QualityPa
                     <td>{movement.item || '—'}</td>
                     <td>{ruleLabels[finding.rule] ?? finding.rule}</td>
                     <td>{ruleMessages[finding.rule] ?? finding.message}</td>
-                    <td>{movement.date || '—'}</td>
+                    <td>{formatDateDMY(movement.date)}</td>
                     <td>
                       <button
                         type="button"

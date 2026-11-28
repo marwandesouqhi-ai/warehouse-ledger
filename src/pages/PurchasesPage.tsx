@@ -23,7 +23,7 @@ import {
 import type { FixtureMovement } from '../lib/fixture'
 import type { AppSettings } from '../lib/settings'
 import { deriveMovement } from '../lib/derive'
-import { getCairoDateString, parseDateToTimestamp } from '../lib/dateUtils'
+import { formatDateDMY, getCairoDateString, parseDateToTimestamp } from '../lib/dateUtils'
 import { canCreatePurchase, canPageAction, canViewTab } from '../lib/permissions'
 import { matchesSearch } from '../lib/searchUtils'
 
@@ -338,7 +338,7 @@ export default function PurchasesPage({
             <span className="purchases-kpi-label">إجمالي الفواتير</span>
           </div>
           <div className="purchases-kpi-val">
-            {summary.count.toLocaleString('ar-EG')}
+            {summary.count.toLocaleString('en-US')}
           </div>
           <span className="purchases-kpi-sub">حركة توريد مسجلة</span>
         </div>
@@ -349,7 +349,7 @@ export default function PurchasesPage({
             <span className="purchases-kpi-label">إجمالي الكميات الموردة</span>
           </div>
           <div className="purchases-kpi-val">
-            {summary.totalQty.toLocaleString('ar-EG')}
+            {summary.totalQty.toLocaleString('en-US')}
           </div>
           <span className="purchases-kpi-sub">قطعة / وحدة موردة</span>
         </div>
@@ -371,7 +371,7 @@ export default function PurchasesPage({
             <span className="purchases-kpi-label">الموردون والشركات</span>
           </div>
           <div className="purchases-kpi-val">
-            {summary.supplierCount.toLocaleString('ar-EG')}
+            {summary.supplierCount.toLocaleString('en-US')}
           </div>
           <span className="purchases-kpi-sub">جهة توريد معتمدة</span>
         </div>
@@ -545,8 +545,8 @@ export default function PurchasesPage({
               <h2><ShoppingCart size={19} /> سجل المشتريات والتوريدات</h2>
               <span>
                 {searchTerm
-                  ? `عرض ${filteredPurchases.length.toLocaleString('ar-EG')} من إجمالي ${purchases.length.toLocaleString('ar-EG')} فاتورة مطابقة`
-                  : `${purchases.length.toLocaleString('ar-EG')} فاتورة شراء مسجلة`}
+                  ? `عرض ${filteredPurchases.length.toLocaleString('en-US')} من إجمالي ${purchases.length.toLocaleString('en-US')} فاتورة مطابقة`
+                  : `${purchases.length.toLocaleString('en-US')} فاتورة شراء مسجلة`}
               </span>
             </div>
             <div className="headline-actions">
@@ -715,14 +715,14 @@ export default function PurchasesPage({
                     return (
                       <tr key={movement.id || index}>
                         <td className="purchases-serial-cell">{serialNum}</td>
-                        <td>{movement.date || '—'}</td>
+                        <td>{formatDateDMY(movement.date)}</td>
                         <td>
                           <span className="purchases-inv-badge">
                             {movement.inv || '—'}
                           </span>
                         </td>
                         <td>
-                          <div className="cell-item-name">{movement.item}</div>
+                          <div className="cell-item-name" title={movement.item}>{movement.item}</div>
                           {movement.notes && <small className="cell-sub">{movement.notes}</small>}
                         </td>
                         <td>
@@ -770,7 +770,7 @@ export default function PurchasesPage({
           {sortedPurchases.length > pageSize && (
             <div className="pagination-bar">
               <div>
-                عرض {((currentPage - 1) * pageSize + 1).toLocaleString('ar-EG')} - {Math.min(currentPage * pageSize, sortedPurchases.length).toLocaleString('ar-EG')} من إجمالي {sortedPurchases.length.toLocaleString('ar-EG')} فاتورة
+                عرض {((currentPage - 1) * pageSize + 1).toLocaleString('en-US')} - {Math.min(currentPage * pageSize, sortedPurchases.length).toLocaleString('en-US')} من إجمالي {sortedPurchases.length.toLocaleString('en-US')} فاتورة
               </div>
               <div className="pagination-controls">
                 <button
@@ -782,7 +782,7 @@ export default function PurchasesPage({
                   <ArrowRight size={14} /> السابق
                 </button>
                 <span className="page-indicator">
-                  صفحة {currentPage.toLocaleString('ar-EG')} من {totalPages.toLocaleString('ar-EG')}
+                  صفحة {currentPage.toLocaleString('en-US')} من {totalPages.toLocaleString('en-US')}
                 </span>
                 <button
                   type="button"

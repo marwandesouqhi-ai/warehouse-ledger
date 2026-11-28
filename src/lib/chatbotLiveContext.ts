@@ -216,7 +216,7 @@ export function queryLiveWarehouseBalances(): string {
       const items = custodyList.filter((i) => i.warehouseId === w.id)
       const units = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
       reply += `📍 **${w.name}** (${w.shortName}):\n`
-      reply += `   - عدد الأصناف: **${items.length} صنف** | إجمالي الرصيد: **${units.toLocaleString('ar-EG')} وحدة**\n`
+      reply += `   - عدد الأصناف: **${items.length} صنف** | إجمالي الرصيد: **${units.toLocaleString('en-US')} وحدة**\n`
       if (items.length > 0) {
         const sample = items.slice(0, 3).map((it) => `${it.name} (${it.quantity})`).join('، ')
         reply += `   - أبرز العهد: ${sample}\n`
@@ -228,8 +228,8 @@ export function queryLiveWarehouseBalances(): string {
 
     reply += `📊 **الإجمالي العام للجامعة:**\n`
     reply += `- إجمالي الأصناف المسجلة: **${custodyList.length} صنف**\n`
-    reply += `- إجمالي وحدات العهدة: **${totalUnits.toLocaleString('ar-EG')} وحدة**\n`
-    reply += `- القيمة التقديرية الإجمالية: **${totalValue.toLocaleString('ar-EG')} جنيه مصري**`
+    reply += `- إجمالي وحدات العهدة: **${totalUnits.toLocaleString('en-US')} وحدة**\n`
+    reply += `- القيمة التقديرية الإجمالية: **${totalValue.toLocaleString('en-US')} جنيه مصري**`
 
     return reply
   } catch {

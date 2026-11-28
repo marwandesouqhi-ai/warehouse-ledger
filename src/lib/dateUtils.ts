@@ -38,7 +38,7 @@ export function formatCairoDateDisplay(dateInput?: string | null): string {
   try {
     const d = new Date(dateInput)
     if (isNaN(d.getTime())) return String(dateInput)
-    return new Intl.DateTimeFormat('ar-EG', {
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
       timeZone: CAIRO_TIMEZONE,
       year: 'numeric',
       month: 'long',
@@ -83,4 +83,16 @@ export function parseDateToTimestamp(raw?: string | null): number {
 
   const parsed = Date.parse(str)
   return isNaN(parsed) ? 0 : parsed
+}
+
+/**
+ * Standard display format for all dates in the UI: DD/MM/YYYY (Latin digits).
+ * Accepts ISO, YYYY-MM-DD, DD/MM/YYYY and Arabic-digit strings; returns '—' when empty and the raw text when unparseable.
+ */
+export function formatDateDMY(raw?: string | null): string {
+  if (!raw) return '—'
+  const ts = parseDateToTimestamp(raw)
+  if (!ts) return String(raw)
+  const d = new Date(ts)
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }

@@ -279,7 +279,7 @@ function App() {
     if (hash.includes('error=')) return false
     return hash.includes('type=invite') || search.includes('type=invite')
   })
-  const [, setSyncStatus] = useState<'local' | 'loading' | 'synced' | 'error'>(supabase ? 'loading' : 'local')
+  const [syncStatus, setSyncStatus] = useState<'local' | 'loading' | 'synced' | 'error'>(supabase ? 'loading' : 'local')
   const [syncError, setSyncError] = useState('')
   const [syncNonce, setSyncNonce] = useState(0)
   const [searchTerm, setSearchTerm] = useState('')
@@ -642,23 +642,23 @@ function App() {
       label: 'إجمالي المنصرف المالي',
       value: formatCurrency(summary.issued_value, settings.currency),
       badge: `${issuedPercentage} استهلاك`,
-      sub: `تم صرف ${summary.qty_out.toLocaleString('ar-EG')} وحدة للمستلمين`,
+      sub: `تم صرف ${summary.qty_out.toLocaleString('en-US')} وحدة للمستلمين`,
       tone: 'amber',
       icon: ArrowDownToLine,
     },
     {
       id: 'net_units',
       label: 'صافي رصيد الوحدات بالمخزن',
-      value: `${netStockUnits.toLocaleString('ar-EG')} وحدة`,
+      value: `${netStockUnits.toLocaleString('en-US')} وحدة`,
       badge: 'مخزون متاح فوراً',
-      sub: `من أصل ${summary.qty_in.toLocaleString('ar-EG')} وحدة واردة`,
+      sub: `من أصل ${summary.qty_in.toLocaleString('en-US')} وحدة واردة`,
       tone: 'blue',
       icon: Boxes,
     },
     {
       id: 'movements_count',
       label: 'إجمالي حركات السجل',
-      value: `${movements.length.toLocaleString('ar-EG')} حركة`,
+      value: `${movements.length.toLocaleString('en-US')} حركة`,
       badge: `${fulfillmentRatio}% مكتمل`,
       sub: `${completedMovements} مكتمل كلياً • ${partialMovements} جزئي`,
       tone: 'indigo',
@@ -667,7 +667,7 @@ function App() {
     {
       id: 'distinct_items',
       label: 'الأصناف المسجلة النشطة',
-      value: `${summary.distinct_items.toLocaleString('ar-EG')} صنف`,
+      value: `${summary.distinct_items.toLocaleString('en-US')} صنف`,
       badge: 'تنوع الأصناف',
       sub: `${settings.organization} • ${settings.department}`,
       tone: 'purple',
@@ -699,6 +699,7 @@ function App() {
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(movements))
+      window.dispatchEvent(new CustomEvent('movements-persisted'))
     } catch {
       // ignore storage errors
     }
@@ -875,6 +876,9 @@ function App() {
         if (active) {
           setCustodyItems(custodyResult.value)
         }
+      } else if (active && custodyResult.status === 'rejected') {
+        const local = loadCustodyItems()
+        if (local.length > 0) setCustodyItems((cur) => (cur.length > 0 ? cur : local))
       }
 
       // 4. Update synchronization status
@@ -1578,7 +1582,7 @@ function App() {
                     to={to}
                     end={to === '/'}
                     title={label}
-                    aria-label={label}
+                    aria-label={mark ? `${label} ${mark}` : label}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                   >
@@ -1667,7 +1671,7 @@ function App() {
           <div className="mobile-native-greeting">
             <div className="mobile-greeting-date">
               <CalendarDays size={13} className="text-accent" />
-              <span>{new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</span>
+              <span>{new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</span>
             </div>
             <h2 className="mobile-greeting-title">
               أهلاً {activeUserDisplayName} 👋
@@ -1845,7 +1849,7 @@ function App() {
                       </div>
                       <h2 className="hero-title">لوحة التحكم والمؤشرات التشغيلية للمستودع والعهدة</h2>
                       <p className="hero-desc">
-                        تم صرف <strong>{issuedPercentage}</strong> من إجمالي قيمة الوارد (<strong>{summary.qty_out.toLocaleString('ar-EG')}</strong> من <strong>{summary.qty_in.toLocaleString('ar-EG')}</strong> وحدة)، مع رصيد متبقٍ بقيمة <strong>{formatCurrency(summary.remaining_value, settings.currency)}</strong> موزع على <strong>{summary.pending_rows.toLocaleString('ar-EG')}</strong> بنداً بانتظار استكمال الصرف.
+                        تم صرف <strong>{issuedPercentage}</strong> من إجمالي قيمة الوارد (<strong>{summary.qty_out.toLocaleString('en-US')}</strong> من <strong>{summary.qty_in.toLocaleString('en-US')}</strong> وحدة)، مع رصيد متبقٍ بقيمة <strong>{formatCurrency(summary.remaining_value, settings.currency)}</strong> موزع على <strong>{summary.pending_rows.toLocaleString('en-US')}</strong> بنداً بانتظار استكمال الصرف.
                       </p>
                     </div>
 
@@ -1995,11 +1999,11 @@ function App() {
                                     <div className="tooltip-title">{item.label}</div>
                                     <div className="tooltip-row in">
                                       <span>الوارد:</span>
-                                      <strong>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : `${item.inQty.toLocaleString('ar-EG')} وحدة`}</strong>
+                                      <strong>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : `${item.inQty.toLocaleString('en-US')} وحدة`}</strong>
                                     </div>
                                     <div className="tooltip-row out">
                                       <span>المنصرف:</span>
-                                      <strong>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : `${item.outQty.toLocaleString('ar-EG')} وحدة`}</strong>
+                                      <strong>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : `${item.outQty.toLocaleString('en-US')} وحدة`}</strong>
                                     </div>
                                     <div className="tooltip-row info">
                                       <span>الحركات:</span>
@@ -2029,15 +2033,15 @@ function App() {
                       <div className="chart-legend-footer">
                         <div className="legend-chip in">
                           <span className="legend-dot in-dot" />
-                          <span>الوارد: {chartMetric === 'value' ? formatCurrency(summary.total_value, settings.currency) : `${summary.qty_in.toLocaleString('ar-EG')} وحدة`}</span>
+                          <span>الوارد: {chartMetric === 'value' ? formatCurrency(summary.total_value, settings.currency) : `${summary.qty_in.toLocaleString('en-US')} وحدة`}</span>
                         </div>
                         <div className="legend-chip out">
                           <span className="legend-dot out-dot" />
-                          <span>المنصرف: {chartMetric === 'value' ? formatCurrency(summary.issued_value, settings.currency) : `${summary.qty_out.toLocaleString('ar-EG')} وحدة`}</span>
+                          <span>المنصرف: {chartMetric === 'value' ? formatCurrency(summary.issued_value, settings.currency) : `${summary.qty_out.toLocaleString('en-US')} وحدة`}</span>
                         </div>
                         <div className="legend-chip bal">
                           <span className="legend-dot bal-dot" />
-                          <span>المتبقي: {chartMetric === 'value' ? formatCurrency(summary.remaining_value, settings.currency) : `${netStockUnits.toLocaleString('ar-EG')} وحدة`}</span>
+                          <span>المتبقي: {chartMetric === 'value' ? formatCurrency(summary.remaining_value, settings.currency) : `${netStockUnits.toLocaleString('en-US')} وحدة`}</span>
                         </div>
                       </div>
 
@@ -2060,9 +2064,9 @@ function App() {
                               {monthlyStats.map((item) => (
                                 <tr key={`table-summary-${item.key}`}>
                                   <td>{item.label}</td>
-                                  <td>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : item.inQty.toLocaleString('ar-EG')}</td>
-                                  <td>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : item.outQty.toLocaleString('ar-EG')}</td>
-                                  <td>{item.count.toLocaleString('ar-EG')}</td>
+                                  <td>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : item.inQty.toLocaleString('en-US')}</td>
+                                  <td>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : item.outQty.toLocaleString('en-US')}</td>
+                                  <td>{item.count.toLocaleString('en-US')}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -2160,7 +2164,7 @@ function App() {
                                 return (
                                   <tr key={movement.id || idx}>
                                     <td>
-                                      <div className="cell-item-name">{movement.item}</div>
+                                      <div className="cell-item-name" title={movement.item}>{movement.item}</div>
                                       <small className="cell-sub">{movement.from ? `المورد: ${movement.from}` : 'بدون مورد'}</small>
                                     </td>
                                     <td>
@@ -2458,11 +2462,11 @@ function App() {
                                         <div className="tooltip-title">{item.label}</div>
                                         <div className="tooltip-row in">
                                           <span>الوارد:</span>
-                                          <strong>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : `${item.inQty.toLocaleString('ar-EG')} وحدة`}</strong>
+                                          <strong>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : `${item.inQty.toLocaleString('en-US')} وحدة`}</strong>
                                         </div>
                                         <div className="tooltip-row out">
                                           <span>المنصرف:</span>
-                                          <strong>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : `${item.outQty.toLocaleString('ar-EG')} وحدة`}</strong>
+                                          <strong>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : `${item.outQty.toLocaleString('en-US')} وحدة`}</strong>
                                         </div>
                                         <div className="tooltip-row info">
                                           <span>الحركات:</span>
@@ -2492,15 +2496,15 @@ function App() {
                           <div className="chart-legend-footer">
                             <div className="legend-chip in">
                               <span className="legend-dot in-dot" />
-                              <span>الوارد: {chartMetric === 'value' ? formatCurrency(summary.total_value, settings.currency) : `${summary.qty_in.toLocaleString('ar-EG')} وحدة`}</span>
+                              <span>الوارد: {chartMetric === 'value' ? formatCurrency(summary.total_value, settings.currency) : `${summary.qty_in.toLocaleString('en-US')} وحدة`}</span>
                             </div>
                             <div className="legend-chip out">
                               <span className="legend-dot out-dot" />
-                              <span>المنصرف: {chartMetric === 'value' ? formatCurrency(summary.issued_value, settings.currency) : `${summary.qty_out.toLocaleString('ar-EG')} وحدة`}</span>
+                              <span>المنصرف: {chartMetric === 'value' ? formatCurrency(summary.issued_value, settings.currency) : `${summary.qty_out.toLocaleString('en-US')} وحدة`}</span>
                             </div>
                             <div className="legend-chip bal">
                               <span className="legend-dot bal-dot" />
-                              <span>المتبقي: {chartMetric === 'value' ? formatCurrency(summary.remaining_value, settings.currency) : `${netStockUnits.toLocaleString('ar-EG')} وحدة`}</span>
+                              <span>المتبقي: {chartMetric === 'value' ? formatCurrency(summary.remaining_value, settings.currency) : `${netStockUnits.toLocaleString('en-US')} وحدة`}</span>
                             </div>
                           </div>
 
@@ -2523,9 +2527,9 @@ function App() {
                                   {monthlyStats.map((item) => (
                                     <tr key={`table-view-${item.key}`}>
                                       <td>{item.label}</td>
-                                      <td>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : item.inQty.toLocaleString('ar-EG')}</td>
-                                      <td>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : item.outQty.toLocaleString('ar-EG')}</td>
-                                      <td>{item.count.toLocaleString('ar-EG')}</td>
+                                      <td>{chartMetric === 'value' ? formatCurrency(item.inValue, settings.currency) : item.inQty.toLocaleString('en-US')}</td>
+                                      <td>{chartMetric === 'value' ? formatCurrency(item.outValue, settings.currency) : item.outQty.toLocaleString('en-US')}</td>
+                                      <td>{item.count.toLocaleString('en-US')}</td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -2628,7 +2632,7 @@ function App() {
                                   return (
                                     <tr key={movement.id || idx}>
                                       <td>
-                                        <div className="cell-item-name">{movement.item}</div>
+                                        <div className="cell-item-name" title={movement.item}>{movement.item}</div>
                                         <small className="cell-sub">{movement.from ? `المورد: ${movement.from}` : 'بدون مورد'}</small>
                                       </td>
                                       <td>
@@ -2722,7 +2726,7 @@ function App() {
                                       <div className="activity-meta">
                                         <span>{event.user_email || 'مستخدم النظام'}</span>
                                         <span>•</span>
-                                        <small>{new Date(event.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</small>
+                                        <small>{new Date(event.created_at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</small>
                                       </div>
                                     </div>
                                   </li>
@@ -2964,6 +2968,7 @@ function App() {
                   movements={movements}
                   custodyItems={custodyItems}
                   currency={settings.currency}
+                  loading={syncStatus === 'loading'}
                 />
               ) : (
                 <RestrictedScreen

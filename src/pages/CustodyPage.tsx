@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef, lazy, Suspense, type FormEvent } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import { NavLink, useSearchParams } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { sanitizeSpreadsheetCell } from '../lib/security'
@@ -998,8 +999,8 @@ export default function CustodyPage({
                 <span>إجمالي بنود العهدة</span>
                 <Package size={17} />
               </div>
-              <strong className="kpi-big-num">{activeStats.totalItems.toLocaleString('ar-EG')}</strong>
-              <small className="kpi-mini-sub">{activeStats.totalUnits.toLocaleString('ar-EG')} قطعة / وحدة مسجلة</small>
+              <strong className="kpi-big-num">{activeStats.totalItems.toLocaleString('en-US')}</strong>
+              <small className="kpi-mini-sub">{activeStats.totalUnits.toLocaleString('en-US')} قطعة / وحدة مسجلة</small>
             </div>
 
             <div className="custody-kpi-card card-surface tone-emerald">
@@ -1028,7 +1029,7 @@ export default function CustodyPage({
                 <AlertTriangle size={17} />
               </div>
               <strong className="kpi-big-num">
-                {(activeStats.maintenance + activeStats.damaged).toLocaleString('ar-EG')}
+                {(activeStats.maintenance + activeStats.damaged).toLocaleString('en-US')}
               </strong>
               <small className="kpi-mini-sub">
                 {activeStats.maintenance} قيد الصيانة • {activeStats.damaged} كهنة
@@ -1178,7 +1179,7 @@ export default function CustodyPage({
                             <span className="code-pill">{item.code}</span>
                           </td>
                           <td>
-                            <div className="cell-item-name">{item.name}</div>
+                            <div className="cell-item-name" title={item.name}>{item.name}</div>
                             <div className="cell-sub-tags">
                               {item.serialNumber && <span className="serial-tag">سيريال: {item.serialNumber}</span>}
                               {item.notes && <span className="notes-tag">{item.notes}</span>}
@@ -1223,7 +1224,7 @@ export default function CustodyPage({
                                 className="table-action-btn history-action-btn"
                                 onClick={() => setHistoryItem(item)}
                                 title="سجل تتبع تاريخ وحركة الأصل وفحوصات الصيانة"
-                                aria-label={`تاريخ ${item.name}`}
+                                aria-label={`تاريخ الأصل: ${item.name}`}
                               >
                                 <History size={14} />
                                 <span>تاريخ الأصل</span>
@@ -1252,7 +1253,7 @@ export default function CustodyPage({
                                         setIsSupplyingFromMain(true)
                                       }}
                                       title="صرف وتوريد هذا الصنف إلى كلية أو مخزن فرعي"
-                                      aria-label={`صرف ${item.name} لكلية`}
+                                      aria-label={`صرف لفرعي: ${item.name}`}
                                     >
                                       <ArrowLeftRight size={14} />
                                       <span>صرف لفرعي</span>
@@ -1315,8 +1316,8 @@ export default function CustodyPage({
 
             <div className="custody-table-footer">
               <span>
-                عرض {filteredItems.length.toLocaleString('ar-EG')} صنف من إجمالي{' '}
-                {activeWarehouseItems.length.toLocaleString('ar-EG')} مسجل في {activeWarehouse.name}
+                عرض {filteredItems.length.toLocaleString('en-US')} صنف من إجمالي{' '}
+                {activeWarehouseItems.length.toLocaleString('en-US')} مسجل في {activeWarehouse.name}
               </span>
               <button
                 type="button"
@@ -1338,8 +1339,8 @@ export default function CustodyPage({
                 <span>إجمالي أذون المنصرف</span>
                 <ArrowLeftRight size={17} />
               </div>
-              <strong className="kpi-big-num">{disbursementStats.count.toLocaleString('ar-EG')}</strong>
-              <small className="kpi-mini-sub">{disbursementStats.uniqueItems.toLocaleString('ar-EG')} صنف مختلف تم صرفه</small>
+              <strong className="kpi-big-num">{disbursementStats.count.toLocaleString('en-US')}</strong>
+              <small className="kpi-mini-sub">{disbursementStats.uniqueItems.toLocaleString('en-US')} صنف مختلف تم صرفه</small>
             </div>
 
             <div className="custody-kpi-card card-surface tone-emerald">
@@ -1347,7 +1348,7 @@ export default function CustodyPage({
                 <span>إجمالي الوحدات المنصرفة</span>
                 <Package size={17} />
               </div>
-              <strong className="kpi-big-num">{disbursementStats.totalQty.toLocaleString('ar-EG')}</strong>
+              <strong className="kpi-big-num">{disbursementStats.totalQty.toLocaleString('en-US')}</strong>
               <small className="kpi-mini-sub">قطعة / وحدة محولة ومنصرفة</small>
             </div>
 
@@ -1366,7 +1367,7 @@ export default function CustodyPage({
                 <Warehouse size={17} />
               </div>
               <strong className="kpi-big-num">
-                {new Set(outwardMovements.map((m) => m.destWarehouseId || m.to).filter(Boolean)).size.toLocaleString('ar-EG')}
+                {new Set(outwardMovements.map((m) => m.destWarehouseId || m.to).filter(Boolean)).size.toLocaleString('en-US')}
               </strong>
               <small className="kpi-mini-sub">كليات ومستودعات وجهات مستلمة</small>
             </div>
@@ -1490,7 +1491,7 @@ export default function CustodyPage({
                       return (
                         <tr key={m.id || idx}>
                           <td>{idx + 1}</td>
-                          <td className="nowrap">{m.date || m.issue || '—'}</td>
+                          <td className="nowrap">{m.date ? formatDateDMY(m.date) : (m.issue || '—')}</td>
                           <td className="font-semibold">{m.item}</td>
                           <td className="font-bold text-bad">{qty}</td>
                           <td>{formatCurrency(price, currency)}</td>
@@ -1763,7 +1764,7 @@ export default function CustodyPage({
             <div className="print-meta-item">
               <span className="print-meta-label">تاريخ الجرد:</span>
               <span className="print-meta-value">
-                {new Intl.DateTimeFormat('ar-EG', {
+                {new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
@@ -1785,7 +1786,7 @@ export default function CustodyPage({
 
         {/* Document Title Banner */}
         <div className="print-document-banner">
-          <h1 className="print-doc-title">محضر كشف حصر وجرد العهدة المخزنية الرسمية</h1>
+          <h2 className="print-doc-title">محضر كشف حصر وجرد العهدة المخزنية الرسمية</h2>
           <div className="print-doc-subtitle">
             بيان تفصيلي بعهدة: <strong>{activeWarehouse.name}</strong> — {activeWarehouse.building}
           </div>
@@ -1795,11 +1796,11 @@ export default function CustodyPage({
         <div className="print-summary-strip">
           <div className="print-summary-cell">
             <span className="print-summary-label">إجمالي البنود المسجلة:</span>
-            <span className="print-summary-val">{activeWarehouseItems.length.toLocaleString('ar-EG')} صنف</span>
+            <span className="print-summary-val">{activeWarehouseItems.length.toLocaleString('en-US')} صنف</span>
           </div>
           <div className="print-summary-cell">
             <span className="print-summary-label">إجمالي الوحدات والقطع:</span>
-            <span className="print-summary-val">{activeStats.totalUnits.toLocaleString('ar-EG')} وحدة</span>
+            <span className="print-summary-val">{activeStats.totalUnits.toLocaleString('en-US')} وحدة</span>
           </div>
           <div className="print-summary-cell">
             <span className="print-summary-label">إجمالي القيمة الدفترية:</span>
@@ -2152,11 +2153,11 @@ function CustodyItemModal({
                 </span>
                 <span className="calc-op">×</span>
                 <span className="calc-part-price">
-                  <strong>{Number(unitPrice || 0).toLocaleString('ar-EG')}</strong> ج.م. / {unit || 'وحدة'}
+                  <strong>{Number(unitPrice || 0).toLocaleString('en-US')}</strong> ج.م. / {unit || 'وحدة'}
                 </span>
                 <span className="calc-op">=</span>
                 <span className="calc-part-total">
-                  <strong>{Number(totalValue || 0).toLocaleString('ar-EG')}</strong> ج.م. (الإجمالي)
+                  <strong>{Number(totalValue || 0).toLocaleString('en-US')}</strong> ج.م. (الإجمالي)
                 </span>
               </div>
             </div>
@@ -2897,7 +2898,7 @@ function ImportCustodyModal({
                 <div>
                   <strong>جاهز للاستيراد: {parsedRows.length} صنف صالح للقيد في "{targetWh.name}"</strong>
                   <span>
-                    إجمالي الوحدات: {totalQuantity.toLocaleString('ar-EG')} • إجمالي القيمة المحسوبة تلقائياً: {formatCurrency(totalEstimatedValue, currency)}
+                    إجمالي الوحدات: {totalQuantity.toLocaleString('en-US')} • إجمالي القيمة المحسوبة تلقائياً: {formatCurrency(totalEstimatedValue, currency)}
                   </span>
                 </div>
                 <button

@@ -38,6 +38,9 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
     const [filterUser, setFilterUser] = useState('all')
     const [dateFrom, setDateFrom] = useState('')
     const [dateTo, setDateTo] = useState('')
+    const PAGE_SIZE = 50
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+    useEffect(() => { setVisibleCount(PAGE_SIZE) }, [searchTerm, filterType, filterSeverity, filterUser, dateFrom, dateTo])
 
     const loadLogs = useCallback(async () => {
         if (!isSystemAdmin) return
@@ -189,7 +192,7 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
     function formatTime(isoString: string) {
         try {
             const date = new Date(isoString)
-            return new Intl.DateTimeFormat('ar-EG', {
+            return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric',
@@ -282,32 +285,32 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
                 <div className="kpi-item tone-primary">
                     <span className="kpi-icon"><Activity size={18} /></span>
                     <span className="kpi-label">إجمالي العمليات</span>
-                    <strong>{logs.length.toLocaleString('ar-EG')}</strong>
+                    <strong>{logs.length.toLocaleString('en-US')}</strong>
                 </div>
                 <div className="kpi-item tone-success">
                     <span className="kpi-icon"><Clock size={18} /></span>
                     <span className="kpi-label">عمليات اليوم</span>
-                    <strong>{todayCount.toLocaleString('ar-EG')}</strong>
+                    <strong>{todayCount.toLocaleString('en-US')}</strong>
                 </div>
                 <div className="kpi-item tone-neutral">
                     <span className="kpi-icon"><Package size={18} /></span>
                     <span className="kpi-label">المخزن وحركات الصرف</span>
-                    <strong>{movementsCount.toLocaleString('ar-EG')}</strong>
+                    <strong>{movementsCount.toLocaleString('en-US')}</strong>
                 </div>
                 <div className="kpi-item tone-info">
                     <span className="kpi-icon"><ShoppingCart size={18} /></span>
                     <span className="kpi-label">المشتريات والتعاقدات</span>
-                    <strong>{procurementCount.toLocaleString('ar-EG')}</strong>
+                    <strong>{procurementCount.toLocaleString('en-US')}</strong>
                 </div>
                 <div className="kpi-item tone-primary">
                     <span className="kpi-icon"><HardDriveDownload size={18} /></span>
                     <span className="kpi-label">النسخ الاحتياطي والإصلاح</span>
-                    <strong>{backupRepairCount.toLocaleString('ar-EG')}</strong>
+                    <strong>{backupRepairCount.toLocaleString('en-US')}</strong>
                 </div>
                 <div className="kpi-item tone-warning">
                     <span className="kpi-icon"><ShieldAlert size={18} /></span>
                     <span className="kpi-label">أحداث أمنية حرجة</span>
-                    <strong>{criticalCount.toLocaleString('ar-EG')}</strong>
+                    <strong>{criticalCount.toLocaleString('en-US')}</strong>
                 </div>
             </div>
 
@@ -449,7 +452,7 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredLogs.map((log) => {
+                                {filteredLogs.slice(0, visibleCount).map((log) => {
                                     const tone = getActionTone(log.action, log.entity_type, log.severity)
                                     const sevBadge = getSeverityLabel(log.severity)
                                     const isAdmin =
@@ -534,6 +537,13 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
                                 })}
                             </tbody>
                         </table>
+                        {filteredLogs.length > visibleCount && (
+                            <div className="text-center p-4">
+                                <button type="button" className="btn btn-secondary" onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
+                                    عرض المزيد ({visibleCount} من {filteredLogs.length})
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

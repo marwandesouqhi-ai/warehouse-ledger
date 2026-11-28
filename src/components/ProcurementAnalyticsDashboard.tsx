@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import {
   Building2,
   DollarSign,
@@ -12,6 +13,7 @@ import type { FixtureMovement } from '../lib/fixture'
 import type { AppSettings } from '../lib/settings'
 import { matchesSearch } from '../lib/searchUtils'
 import { extractSuppliersFromMovements } from '../lib/suppliersRepository'
+import { formatCurrency as sharedFormatCurrency } from '../lib/currency'
 import { getCairoDateString } from '../lib/dateUtils'
 
 interface ProcurementAnalyticsDashboardProps {
@@ -22,7 +24,7 @@ interface ProcurementAnalyticsDashboardProps {
 
 function formatCurrency(value: number, currency: AppSettings['currency']): string {
   if (!Number.isFinite(value)) return '—'
-  return new Intl.NumberFormat('ar-EG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)
+  return sharedFormatCurrency(value, currency)
 }
 
 function sanitizeExcelCell<T>(value: T): T {
@@ -52,7 +54,8 @@ export function ProcurementAnalyticsDashboard({
   // الموردون الفعليون المستخرجون من الحركات
   const realSuppliers = useMemo(() => {
     return extractSuppliersFromMovements()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [movements])
 
   // الحسابات والمؤشرات الفعلية 100%
   const kpis = useMemo(() => {
@@ -182,7 +185,7 @@ export function ProcurementAnalyticsDashboard({
             <div>
               <div className="proc-dash-kpi-label">حركات وفواتير الشراء</div>
               <div className="proc-dash-kpi-val">
-                {kpis.purchasesCount.toLocaleString('ar-EG')} فاتورة
+                {kpis.purchasesCount.toLocaleString('en-US')} فاتورة
               </div>
             </div>
             <div className="proc-dash-kpi-icon" data-tone="teal">
@@ -216,7 +219,7 @@ export function ProcurementAnalyticsDashboard({
             <div>
               <div className="proc-dash-kpi-label">الموردون والشركات</div>
               <div className="proc-dash-kpi-val">
-                {kpis.suppliersCount.toLocaleString('ar-EG')} مورد
+                {kpis.suppliersCount.toLocaleString('en-US')} مورد
               </div>
             </div>
             <div className="proc-dash-kpi-icon" data-tone="purple">
@@ -241,7 +244,7 @@ export function ProcurementAnalyticsDashboard({
             >
               <div className="proc-dash-pipeline-item-label">{step.name}</div>
               <div className="proc-dash-pipeline-item-val">
-                {step.isCurrency ? formatCurrency(step.count, currency) : step.count.toLocaleString('ar-EG')}
+                {step.isCurrency ? formatCurrency(step.count, currency) : step.count.toLocaleString('en-US')}
               </div>
               <div className="proc-dash-pipeline-item-sub">{step.desc}</div>
             </div>
@@ -301,7 +304,7 @@ export function ProcurementAnalyticsDashboard({
                   const total = q * p
                   return (
                     <tr key={m.id}>
-                      <td>{m.date || '—'}</td>
+                      <td>{formatDateDMY(m.date)}</td>
                       <td>
                         <strong className="text-ink">{m.inv || '—'}</strong>
                       </td>
@@ -309,7 +312,7 @@ export function ProcurementAnalyticsDashboard({
                         <span className="font-semibold text-chart-1">{m.from || '—'}</span>
                       </td>
                       <td>{m.item || '—'}</td>
-                      <td className="text-center font-semibold">{q.toLocaleString('ar-EG')}</td>
+                      <td className="text-center font-semibold">{q.toLocaleString('en-US')}</td>
                       <td className="text-center">{p > 0 ? formatCurrency(p, currency) : '—'}</td>
                       <td className="text-center font-bold text-chart-3">
                         {total > 0 ? formatCurrency(total, currency) : '—'}

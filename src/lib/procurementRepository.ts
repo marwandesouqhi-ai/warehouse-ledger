@@ -346,12 +346,20 @@ export async function createPurchaseRequest(
 
   let resultReq: PurchaseRequest = createdReq
   if (submitImmediately) {
+    // "اعتماد فوراً": submit, then record every pending approval step so the request becomes 'approved'.
     try {
       await submitPurchaseRequestRpc(createdReq.id)
-      const updated = await fetchPurchaseRequestById(createdReq.id)
+      let updated = await fetchPurchaseRequestById(createdReq.id)
+      const pendingSteps = (updated?.approvals || [])
+        .filter((a) => a.decision === 'pending')
+        .sort((a, b) => a.step_no - b.step_no)
+      for (const step of pendingSteps) {
+        await recordApprovalRpc(createdReq.id, step.step_no, 'approved', 'اعتماد فوري عند الإنشاء')
+      }
+      if (pendingSteps.length > 0) updated = await fetchPurchaseRequestById(createdReq.id)
       if (updated) resultReq = updated
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('Immediate approval of purchase request failed; request left pending:', err)
     }
   }
 

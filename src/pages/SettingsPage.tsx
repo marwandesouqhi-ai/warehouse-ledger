@@ -1100,7 +1100,7 @@ export default function SettingsPage({ settings, darkMode, session, onSave, onTo
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
                                                 type="checkbox"
-                                                className="sr-only peer"
+                                                aria-label="الربط التلقائي لكل عملية إضافة أو تعديل" className="sr-only peer"
                                                 checked={autoBackupEnabled}
                                                 onChange={(e) => handleToggleAutoBackup(e.target.checked)}
                                             />
@@ -1149,7 +1149,7 @@ export default function SettingsPage({ settings, darkMode, session, onSave, onTo
                                         <label className="relative inline-flex items-center cursor-pointer shrink-0" title="تفعيل / تعطيل الجدولة الزمنية">
                                             <input
                                                 type="checkbox"
-                                                className="sr-only peer"
+                                                aria-label="تفعيل أو تعطيل الجدولة الزمنية للنسخ الاحتياطي" className="sr-only peer"
                                                 checked={scheduleConfig.enabled}
                                                 onChange={(e) => handleSaveSchedule({ ...scheduleConfig, enabled: e.target.checked })}
                                             />
@@ -1203,7 +1203,7 @@ export default function SettingsPage({ settings, darkMode, session, onSave, onTo
                                                                 type="time"
                                                                 value={scheduleConfig.time || '23:00'}
                                                                 onChange={(e) => handleSaveSchedule({ ...scheduleConfig, time: e.target.value })}
-                                                                className="input-field text-center font-bold text-sm px-3 py-1.5 rounded-md border border-border bg-background focus:ring-1 focus:ring-blue-500"
+                                                                aria-label="وقت تنفيذ النسخة الاحتياطية" className="input-field text-center font-bold text-sm px-3 py-1.5 rounded-md border border-border bg-background focus:ring-1 focus:ring-blue-500"
                                                                 style={{ minWidth: '120px' }}
                                                             />
                                                         </div>

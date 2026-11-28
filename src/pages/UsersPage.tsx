@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import type { Session } from '@supabase/supabase-js'
 import {
     Check,
@@ -67,6 +68,8 @@ type UsersPageProps = {
     session?: Session | null
 }
 
+const DEPT_LABELS: Record<string, string> = { warehouse: 'المخازن', warehouses: 'المخازن', procurement: 'المشتريات', purchases: 'المشتريات' }
+
 export default function UsersPage({ session }: UsersPageProps) {
     const isSystemAdmin = checkIsSystemAdmin(session)
     const activeUserEmail = (
@@ -90,7 +93,7 @@ export default function UsersPage({ session }: UsersPageProps) {
     const [roleFilter, setRoleFilter] = useState<string>('all')
     const [statusFilter, setStatusFilter] = useState<string>('all')
 
-    const [requestsLoading, setRequestsLoading] = useState(false)
+    const [requestsLoading, setRequestsLoading] = useState(true)
     const [suspendingUser, setSuspendingUser] = useState<LocalUser | null>(null)
     const [actionFeedback, setActionFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
     const [isActionLoading, setIsActionLoading] = useState(false)
@@ -664,7 +667,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                     <span className="kpi-icon"><UsersRound size={18} /></span>
                     <div className="kpi-data">
                         <span className="kpi-label">إجمالي الموظفين</span>
-                        <strong className="kpi-val tabular-nums">{visibleLocalUsers.length}</strong>
+                        <strong className="kpi-val tabular-nums">{requestsLoading && localUsers.length === 0 ? '—' : visibleLocalUsers.length}</strong>
                         <span className="kpi-sub">حسابات مسجلة بالنظام</span>
                     </div>
                 </div>
@@ -673,7 +676,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                     <span className="kpi-icon"><UserCheck size={18} /></span>
                     <div className="kpi-data">
                         <span className="kpi-label">الحسابات المفعلة</span>
-                        <strong className="kpi-val tabular-nums">{activeUsersCount}</strong>
+                        <strong className="kpi-val tabular-nums">{requestsLoading && localUsers.length === 0 ? '—' : activeUsersCount}</strong>
                         <span className="kpi-sub">حسابات نشطة وجاهزة للدخول</span>
                     </div>
                 </div>
@@ -685,7 +688,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                         setMainTab('employees')
                         setStatusFilter('pending_activation')
                     }}
-                    aria-label="عرض الدعوات بانتظار التفعيل"
+                   
                 >
                     <span className="kpi-icon"><Mail size={18} /></span>
                     <div className="kpi-data">
@@ -1001,7 +1004,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                                     className="secondary-btn users-action-btn"
                                     onClick={() => void handleOpenConsistencyReport()}
                                     title="فحص تشخيصي للقراءة فقط لتكامل حسابات الموظفين والهويات"
-                                    aria-label="تقرير مطابقة وتكامل الهويات الوظيفية"
+                                    aria-label="تقرير تكامل الهويات: مطابقة الهويات الوظيفية"
                                 >
                                     <ShieldCheck size={14} color="var(--accent)" />
                                     تقرير تكامل الهويات
@@ -1067,7 +1070,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                                                 <td>
                                                     <div className="user-dept-role-wrap">
                                                         <span className="users-dept-chip">
-                                                            {user.department || 'المخازن'}
+                                                            {DEPT_LABELS[String(user.department || '').toLowerCase()] || user.department || 'المخازن'}
                                                         </span>
                                                         <span className="users-role-chip">
                                                             {ROLE_LABELS[user.role as EffectiveRole] || user.role}
@@ -1084,7 +1087,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                                                     </span>
                                                 </td>
                                                 <td className="tabular-nums text-muted">
-                                                    {user.createdAt ? new Date(user.createdAt).toLocaleDateString('ar-EG') : '—'}
+                                                    {user.createdAt ? formatDateDMY(user.createdAt) : '—'}
                                                 </td>
                                                 {isSystemAdmin && (
                                                     <td className="actions-cell">
@@ -1546,7 +1549,7 @@ export default function UsersPage({ session }: UsersPageProps) {
                                     <div>
                                         <strong>{consistencyReport.has_issues ? 'تم رصد حالات تباين تتطلب مراجعة الإدارة' : 'كافة الهويات متطابقة ومنتظمة بالكامل'}</strong>
                                         <span className="block font-xs text-muted">
-                                            تاريخ الفحص: {new Date(consistencyReport.generated_at).toLocaleString('ar-EG')}
+                                            تاريخ الفحص: {new Date(consistencyReport.generated_at).toLocaleString('ar-EG-u-nu-latn')}
                                         </span>
                                     </div>
                                 </div>

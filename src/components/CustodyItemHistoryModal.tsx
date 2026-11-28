@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import {
   X,
   History,
@@ -230,7 +231,7 @@ export const CustodyItemHistoryModal: React.FC<CustodyItemHistoryModalProps> = (
                         <strong className="font-sm text-ink">{evt.title}</strong>
                         {evt.date && (
                           <span className="code-pill text-muted font-xs">
-                            {evt.date}
+                            {formatDateDMY(evt.date)}
                           </span>
                         )}
                       </div>

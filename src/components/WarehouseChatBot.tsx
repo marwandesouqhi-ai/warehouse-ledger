@@ -120,9 +120,11 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
     }
     updateQualityCount()
     window.addEventListener('movements-changed', updateQualityCount)
+    window.addEventListener('movements-persisted', updateQualityCount)
     window.addEventListener('storage', updateQualityCount)
     return () => {
       window.removeEventListener('movements-changed', updateQualityCount)
+      window.removeEventListener('movements-persisted', updateQualityCount)
       window.removeEventListener('storage', updateQualityCount)
     }
   }, [])
@@ -167,7 +169,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
           id: 'welcome-1',
           sender: 'bot',
           text: `مرحباً بك يا ${userName} في المساعد الذكي لإدارة مخازن وتوريدات جامعة الزقازيق الأهلية 🎓\n\nأنا متزامن لحظياً مع قاعدة البيانات ولدي اطلاع كامل على أرصدة المخازن الـ 8، طلبات الصرف، عقود الموردين، والميزانيات.\n\nيمكنك السؤال عن أي صنف، طلب صرف، أو إجراء مخزني، أو تكبير التابة لرؤية لوحة المزامنة الحية!`,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           suggestedPrompts: [
             'ما هي مخازن وكليات الجامعة وأرصدتها الحالية؟',
             'هل يوجد لابتوب أو أجهزة حاسب بالمخازن؟',
@@ -194,7 +196,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
       id: `usr-${Date.now()}`,
       sender: 'user',
       text,
-      timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
     }
 
     setMessages((prev) => [...prev, userMsg])
@@ -232,7 +234,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
             `• **إجمالي الحركات التي تم تصحيحها:** **${report.totalRepairedRows}** حركة.\n` +
             `• **تنبيهات مركز الجودة الآن:** انخفضت من **${report.initialFindingsCount}** تنبيه إلى **${report.remainingFindingsCount}** (سجل سليم 100% 🟢).\n\n` +
             `💾 تم حفظ التعديلات في التخزين المحلي ومزامنتها في قاعدة بيانات Supabase سحابياً!`,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           actionUrl: '/quality',
           actionLabel: 'الانتقال لمركز جودة البيانات ومعاينة النتيجة',
           suggestedPrompts: [
@@ -248,7 +250,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
           id: `bot-${Date.now()}`,
           sender: 'bot',
           text: `⚠️ واجهت أداة الإصلاح الذاتي مشكلة أثناء معالجة البيانات: ${errMsg}`,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           actionUrl: '/quality',
           actionLabel: 'الانتقال لمركز جودة البيانات',
         }
@@ -271,7 +273,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
           id: `bot-${Date.now()}`,
           sender: 'bot',
           text: liveReply,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           actionUrl: '/inventory-analytics',
           actionLabel: 'الانتقال للتحليلات التفصيلية والجرد',
           suggestedPrompts: [
@@ -294,7 +296,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
           id: `bot-${Date.now()}`,
           sender: 'bot',
           text: liveItemMatch,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           actionUrl: '/movements',
           actionLabel: 'معاينة حركة الوارد والمنصرف',
           suggestedPrompts: [
@@ -322,7 +324,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
           id: `bot-${Date.now()}`,
           sender: 'bot',
           text: aiResponse.text,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           actionUrl: aiResponse.actionUrl,
           actionLabel: aiResponse.actionLabel,
           isAiGenerated: true,
@@ -363,7 +365,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
         id: `bot-${Date.now()}`,
         sender: 'bot',
         text: reply,
-        timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
         actionUrl,
         actionLabel,
         suggestedPrompts,
@@ -380,7 +382,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
         id: `welcome-reset-${Date.now()}`,
         sender: 'bot',
         text: `أهلاً بك مجدداً يا ${userName}! تم بدء جلسة محادثة جديدة وتحديث لقطة البيانات الحية.\nكيف يمكنني مساعدتك في شؤون المخازن والتوريدات الآن؟`,
-        timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
         suggestedPrompts: [
           'ما هي مخازن وكليات الجامعة وأرصدتها الحالية؟',
           'ما هي طلبات الصرف المعلقة الآن؟',
@@ -504,10 +506,10 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
                           </div>
                         </div>
                         <span className="chatbot-kpi-val">
-                          {liveContext.totalItemsCount.toLocaleString('ar-EG')}
+                          {liveContext.totalItemsCount.toLocaleString('en-US')}
                         </span>
                         <span className="text-[13px] text-muted font-medium">
-                          {liveContext.totalCustodyUnits.toLocaleString('ar-EG')} وحدة عهدة
+                          {liveContext.totalCustodyUnits.toLocaleString('en-US')} وحدة عهدة
                         </span>
                       </div>
 
@@ -520,7 +522,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
                           </div>
                         </div>
                         <span className="chatbot-kpi-val text-amber-600">
-                          {liveContext.pendingRequestsCount.toLocaleString('ar-EG')}
+                          {liveContext.pendingRequestsCount.toLocaleString('en-US')}
                         </span>
                         <span className="text-[13px] text-muted font-medium">
                           بانتظار الاعتماد المخزني
@@ -536,7 +538,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
                           </div>
                         </div>
                         <span className="chatbot-kpi-val text-emerald-600">
-                          {liveContext.activeContractsCount.toLocaleString('ar-EG')}
+                          {liveContext.activeContractsCount.toLocaleString('en-US')}
                         </span>
                         <span className="text-[13px] text-muted font-medium">
                           عقد توريد سارٍ بالجامعة
@@ -571,7 +573,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
                           </div>
                         </div>
                         <span className={`chatbot-kpi-val ${qualityCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                          {qualityCount.toLocaleString('ar-EG')}
+                          {qualityCount.toLocaleString('en-US')}
                         </span>
                         <span className="text-[13px] text-muted font-medium">
                           {qualityCount > 0 ? 'انقر للإصلاح الذاتي 🛠️' : 'سجل سليم 100% 🟢'}
@@ -654,7 +656,7 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
                   <div className="flex items-center gap-2">
                     <Wrench size={16} className="text-amber-600 shrink-0" />
                     <span>
-                      تم اكتشاف <strong>{qualityCount.toLocaleString('ar-EG')} تنبيه جودة</strong> (أسعار كنص، فواتير غير مسجلة).
+                      تم اكتشاف <strong>{qualityCount.toLocaleString('en-US')} تنبيه جودة</strong> (أسعار كنص، فواتير غير مسجلة).
                     </span>
                   </div>
                   <button

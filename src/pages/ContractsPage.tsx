@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, type FormEvent, type ChangeEvent } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import type { Session } from '@supabase/supabase-js'
 import { AccessibleDialog } from '../components/AccessibleDialog'
 import {
@@ -274,14 +275,14 @@ export default function ContractsPage({ session }: ContractsPageProps) {
       {successMessage && (
         <div className="inline-message success flex items-center justify-between">
           <span>{successMessage}</span>
-          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')}>
+          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')} aria-label="إغلاق التنبيه">
             <X size={14} />
           </button>
         </div>
       )}
 
       {/* KPI Cards */}
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-fit">
         <div className="card-surface kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">إجمالي العقود</span>
@@ -315,7 +316,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
             <span className="badge-pill">ج.م</span>
           </div>
           <div className="kpi-value text-primary font-bold">
-            {kpis.totalValue.toLocaleString('ar-EG')} ج.م
+            {kpis.totalValue.toLocaleString('en-US')} ج.م
           </div>
           <div className="kpi-sub">التزامات العقود الإجمالية</div>
         </div>
@@ -341,7 +342,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="p-2 border rounded-lg bg-background text-sm"
+              aria-label="تصفية العقود حسب الحالة" className="p-2 border rounded-lg bg-background text-sm"
             >
               <option value="all">كافة الحالات</option>
               <option value="active">ساري ونشط</option>
@@ -411,7 +412,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                       </td>
                       <td>
                         <div className="text-xs">
-                          <span>{c.start_date}</span> إلى <span>{c.end_date}</span>
+                          <span>{formatDateDMY(c.start_date)}</span> إلى <span>{formatDateDMY(c.end_date)}</span>
                         </div>
                         {isExpiringSoon && (
                           <span className="text-xs text-amber-600 font-bold flex items-center gap-1 mt-0.5">
@@ -421,7 +422,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                       </td>
                       <td>
                         <strong className="text-emerald-600">
-                          {Number(c.contract_value).toLocaleString('ar-EG')} {c.currency}
+                          {Number(c.contract_value).toLocaleString('en-US')} {c.currency}
                         </strong>
                       </td>
                       <td>
@@ -486,7 +487,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setIsAddModalOpen(false)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>
@@ -749,7 +750,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setSelectedContract(null)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>
@@ -763,17 +764,17 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                 <div>
                   <span className="text-muted text-xs block">قيمة العقد:</span>
                   <strong className="text-base text-emerald-600">
-                    {Number(selectedContract.contract_value).toLocaleString('ar-EG')}{' '}
+                    {Number(selectedContract.contract_value).toLocaleString('en-US')}{' '}
                     {selectedContract.currency}
                   </strong>
                 </div>
                 <div>
                   <span className="text-muted text-xs block">تاريخ السريان:</span>
-                  <span>{selectedContract.start_date}</span>
+                  <span>{formatDateDMY(selectedContract.start_date)}</span>
                 </div>
                 <div>
                   <span className="text-muted text-xs block">تاريخ الانتهاء:</span>
-                  <span>{selectedContract.end_date}</span>
+                  <span>{formatDateDMY(selectedContract.end_date)}</span>
                 </div>
                 <div>
                   <span className="text-muted text-xs block">نوع العقد:</span>
@@ -905,7 +906,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setPreviewImage(null)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>

@@ -89,7 +89,7 @@ export const WAREHOUSES: WarehouseDefinition[] = [
   },
   {
     id: 'fci',
-    name: 'كلية حاسبات و معلومات',
+    name: 'كلية الحاسبات والذكاء الاصطناعي',
     shortName: 'حاسبات ومعلومات',
     iconKey: 'Laptop',
     description: 'خوادم الشبكات ومحطات العمل وأجهزة الحواسب المعملية (توريد من المخزن الرئيسي)',

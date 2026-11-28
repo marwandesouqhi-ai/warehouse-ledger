@@ -55,7 +55,7 @@ export const OfficialInventoryReportModal: React.FC<OfficialInventoryReportModal
 
   const logoUrl = settings.logoDataUrl || settings.logoUrl
 
-  const todayArabic = new Intl.DateTimeFormat('ar-EG', {
+  const todayArabic = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

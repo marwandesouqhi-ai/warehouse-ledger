@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, type FormEvent } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import type { Session } from '@supabase/supabase-js'
 import { AccessibleDialog } from '../components/AccessibleDialog'
 import {
@@ -56,11 +57,11 @@ export default function FinancialReportsPage({ session, currency = 'EGP' }: Fina
   // Form
   const [reportTitle, setReportTitle] = useState('')
   const [reportType, setReportType] = useState<FinancialReport['report_type']>('monthly')
-  const [periodFrom, setPeriodFrom] = useState('2026-10-01')
-  const [periodTo, setPeriodTo] = useState('2026-10-31')
-  const [totalPurchases, setTotalPurchases] = useState<number | ''>(500000)
-  const [totalDisbursements, setTotalDisbursements] = useState<number | ''>(380000)
-  const [budgetAllocated, setBudgetAllocated] = useState<number | ''>(600000)
+  const [periodFrom, setPeriodFrom] = useState('')
+  const [periodTo, setPeriodTo] = useState('')
+  const [totalPurchases, setTotalPurchases] = useState<number | ''>('')
+  const [totalDisbursements, setTotalDisbursements] = useState<number | ''>('')
+  const [budgetAllocated, setBudgetAllocated] = useState<number | ''>('')
 
   const isAdmin = isSystemAdmin(session)
 
@@ -198,14 +199,14 @@ export default function FinancialReportsPage({ session, currency = 'EGP' }: Fina
       {successMessage && (
         <div className="inline-message success flex items-center justify-between">
           <span>{successMessage}</span>
-          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')}>
+          <button type="button" className="input-action-btn" onClick={() => setSuccessMessage('')} aria-label="إغلاق التنبيه">
             <X size={14} />
           </button>
         </div>
       )}
 
       {/* KPI Cards */}
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-fit">
         <div className="card-surface kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">إجمالي التوريدات بالتقارير</span>
@@ -400,7 +401,7 @@ export default function FinancialReportsPage({ session, currency = 'EGP' }: Fina
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setIsAddModalOpen(false)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>
@@ -538,7 +539,7 @@ export default function FinancialReportsPage({ session, currency = 'EGP' }: Fina
                 type="button"
                 className="modal-close-btn"
                 onClick={() => setSelectedReport(null)}
-              >
+               aria-label="إغلاق النافذة">
                 <X size={18} />
               </button>
             </div>
@@ -582,7 +583,7 @@ export default function FinancialReportsPage({ session, currency = 'EGP' }: Fina
               {selectedReport.approved_by && (
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded text-emerald-800 text-xs">
                   <strong>تم اعتماد التقرير رسمياً:</strong> بواسطة {selectedReport.approved_by} بتاريخ{' '}
-                  {new Date(selectedReport.approved_at || selectedReport.created_at).toLocaleDateString('ar-EG')}
+                  {formatDateDMY(selectedReport.approved_at || selectedReport.created_at)}
                 </div>
               )}
 

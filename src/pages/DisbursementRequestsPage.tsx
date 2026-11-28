@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, type FormEvent } from 'react'
+import { formatDateDMY } from '../lib/dateUtils'
 import type { Session } from '@supabase/supabase-js'
 import { AccessibleDialog } from '../components/AccessibleDialog'
 import {
@@ -295,7 +296,7 @@ export default function DisbursementRequestsPage({ session }: DisbursementReques
       )}
 
       {/* KPI Cards */}
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-fit">
         <div className="card-surface kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">إجمالي الطلبات</span>
@@ -433,7 +434,7 @@ export default function DisbursementRequestsPage({ session }: DisbursementReques
                           {statusInfo.label}
                         </span>
                       </td>
-                      <td>{new Date(req.created_at).toLocaleDateString('ar-EG')}</td>
+                      <td>{formatDateDMY(req.created_at)}</td>
                       <td className="actions-cell">
                         <div className="action-buttons-wrap">
                           <button
@@ -741,7 +742,7 @@ export default function DisbursementRequestsPage({ session }: DisbursementReques
                 <div className="text-xs text-muted flex gap-4 border-t pt-2">
                   <span>المعتمد: {selectedRequest.approved_by}</span>
                   {selectedRequest.approved_at && (
-                    <span>التاريخ: {new Date(selectedRequest.approved_at).toLocaleDateString('ar-EG')}</span>
+                    <span>التاريخ: {formatDateDMY(selectedRequest.approved_at)}</span>
                   )}
                 </div>
               )}

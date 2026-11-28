@@ -209,14 +209,14 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-semibold text-base">{notif.title}</h4>
+                        <h3 className="font-semibold text-base">{notif.title}</h3>
                         {!notif.is_read && (
                           <span className="w-2 h-2 rounded-full bg-primary shrink-0" title="إشعار غير مقروء" />
                         )}
                         <span className="text-xs px-2 py-0.5 rounded-full bg-muted/30 text-muted">{cfg.label}</span>
                       </div>
                       <time className="text-xs text-muted whitespace-nowrap">
-                        {new Date(notif.created_at).toLocaleString('ar-EG')}
+                        {new Date(notif.created_at).toLocaleString('ar-EG-u-nu-latn')}
                       </time>
                     </div>
 
