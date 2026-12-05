@@ -41,7 +41,7 @@ export function ProcurementAnalyticsDashboard({
 }: ProcurementAnalyticsDashboardProps) {
   const [searchTerm, setSearchTerm] = useState('')
 
-  const now = new Date()
+  const [now] = useState(() => new Date())
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
   const currentMonthPrefix = `${currentYear}-${String(currentMonth).padStart(2, '0')}`
@@ -53,8 +53,7 @@ export function ProcurementAnalyticsDashboard({
 
   // الموردون الفعليون المستخرجون من الحركات
   const realSuppliers = useMemo(() => {
-    return extractSuppliersFromMovements()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return extractSuppliersFromMovements(movements)
   }, [movements])
 
   // الحسابات والمؤشرات الفعلية 100%
@@ -83,7 +82,7 @@ export function ProcurementAnalyticsDashboard({
       suppliersCount: realSuppliers.length,
       avgInvoice,
     }
-  }, [purchaseMovements, realSuppliers, currentMonthPrefix])
+  }, [purchaseMovements, realSuppliers, currentMonthPrefix, currentMonth])
 
   // مراحل التوريد والعمليات
   const pipeline = useMemo(() => {

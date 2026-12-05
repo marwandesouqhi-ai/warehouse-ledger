@@ -162,6 +162,12 @@ export const CustodyAnalyticsDashboard: React.FC<CustodyAnalyticsDashboardProps>
                   key={wh.id}
                   className="custody-dash-wh-item"
                   onClick={() => onSelectWarehouse(wh.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      onSelectWarehouse(wh.id)
+                    }
+                  }}
                   title={`انتقل لعرض عهدة ${wh.name}`}
                   role="button"
                   tabIndex={0}

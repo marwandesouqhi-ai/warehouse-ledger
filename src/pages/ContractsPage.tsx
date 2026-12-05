@@ -86,6 +86,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
   const [isReadingFile, setIsReadingFile] = useState(false)
   const [attachmentError, setAttachmentError] = useState('')
 
+  const [nowMs] = useState(() => Date.now())
   const isAdmin = isSystemAdmin(session) || canPageAction(session, 'contracts', 'delete')
 
   const loadData = async () => {
@@ -125,13 +126,12 @@ export default function ContractsPage({ session }: ContractsPageProps) {
     const expiringSoon = contracts.filter((c) => {
       if (c.status !== 'active') return false
       const end = new Date(c.end_date).getTime()
-      const now = Date.now()
-      const diffDays = Math.ceil((end - now) / (1000 * 60 * 60 * 24))
+      const diffDays = Math.ceil((end - nowMs) / (1000 * 60 * 60 * 24))
       return diffDays <= 30 && diffDays >= 0
     }).length
 
     return { total, active, totalValue, expiringSoon }
-  }, [contracts])
+  }, [contracts, nowMs])
 
   const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
     setAttachmentError('')
@@ -382,7 +382,7 @@ export default function ContractsPage({ session }: ContractsPageProps) {
                   const StatusIcon = statusInfo.icon
 
                   const endDateObj = new Date(c.end_date)
-                  const diffDays = Math.ceil((endDateObj.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+                  const diffDays = Math.ceil((endDateObj.getTime() - nowMs) / (1000 * 60 * 60 * 24))
                   const isExpiringSoon = c.status === 'active' && diffDays <= 30 && diffDays >= 0
                   const hasAttachments = Array.isArray(c.attachments) && c.attachments.length > 0
 

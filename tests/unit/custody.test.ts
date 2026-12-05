@@ -33,7 +33,7 @@ describe('Custody Module & Warehouse Definitions', () => {
       'معمل مركزي',
       'كلية هندسة',
       'مخزن الورش الهندسية',
-      'كلية حاسبات و معلومات',
+      'كلية الحاسبات والذكاء الاصطناعي',
     ]
 
     const actualNames = WAREHOUSES.map((w) => w.name)
@@ -197,7 +197,7 @@ describe('Custody Module & Warehouse Definitions', () => {
     const outRes = syncOutwardMovementToCustody({
       item: 'لابتوب Dell Precision',
       qout: 6,
-      to: 'كلية حاسبات و معلومات',
+      to: 'كلية الحاسبات والذكاء الاصطناعي',
       permit: 'PERM-99',
       issue: '2026-10-11',
     })

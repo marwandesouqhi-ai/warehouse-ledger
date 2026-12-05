@@ -81,11 +81,11 @@ function saveUserCustomSuppliers(list: SupplierStats[]) {
 /**
  * استخراج الموردين الفعليين المسجلين في حركات التوريد بالمخزن
  */
-export function extractSuppliersFromMovements(): SupplierStats[] {
+export function extractSuppliersFromMovements(source?: FixtureMovement[]): SupplierStats[] {
   try {
-    const raw = localStorage.getItem('warehouse-ledger-movements')
-    if (raw) {
-      const movements = JSON.parse(raw) as FixtureMovement[]
+    const raw = source ? null : localStorage.getItem('warehouse-ledger-movements')
+    if (source || raw) {
+      const movements = source ?? (JSON.parse(raw as string) as FixtureMovement[])
       if (Array.isArray(movements)) {
         const supMap = new Map<string, SupplierStats>()
         for (const m of movements) {

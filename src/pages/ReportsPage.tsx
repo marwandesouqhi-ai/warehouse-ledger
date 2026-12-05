@@ -79,8 +79,8 @@ export default function ReportsPage({
   }, [movements])
 
   const procurementSuppliers = useMemo(() => {
-    return extractSuppliersFromMovements()
-  }, [])
+    return extractSuppliersFromMovements(movements)
+  }, [movements])
 
   const procurementStats = useMemo(() => {
     let totalSpend = 0
