@@ -1,0 +1,135 @@
+/* Compact density layer (desktop only).
+   Shrinks boxes, spacing and control heights by roughly 35% — font sizes are NOT touched.
+   Kept last on purpose: earlier files use !important heavily, so this layer must win. */
+
+@media screen and (min-width: 1025px) {
+  .app-shell {
+    --sidebar-width: 252px !important;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    padding: 12px 10px !important;
+  }
+
+  .sidebar .brand-wrap {
+    padding: 4px 4px 8px !important;
+    margin: 0 0 6px !important;
+    gap: 8px !important;
+  }
+
+  .sidebar .brand-mark {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+  }
+
+  .sidebar .nav-section {
+    padding: 4px 5px 6px !important;
+    margin: 0 0 6px !important;
+    gap: 3px !important;
+  }
+
+  .sidebar .nav-section-title {
+    padding: 2px 6px 3px !important;
+    margin: 1px 0 1px !important;
+  }
+
+  .sidebar .nav-item {
+    padding: 4px 9px !important;
+    min-height: 32px !important;
+    gap: 8px !important;
+  }
+
+  .sidebar .pwa-sidebar-card {
+    padding: 8px !important;
+    margin: 8px 4px 4px !important;
+    gap: 5px !important;
+  }
+
+  .sidebar .pwa-install-action {
+    padding: 5px 9px !important;
+    min-height: 30px !important;
+  }
+
+  /* ── Main area & top bar ── */
+  .main-panel {
+    padding: 20px 24px 40px !important;
+  }
+
+  .topbar {
+    padding: 8px 14px !important;
+    margin-bottom: 12px !important;
+    gap: 10px !important;
+  }
+
+  .topbar .toolbar-search {
+    padding: 4px 9px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+  }
+
+  .topbar .theme-toggle {
+    width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+
+  .topbar .topbar-user-wrap {
+    padding: 2px 6px 2px 4px !important;
+    min-height: 34px !important;
+  }
+
+  /* ── Dashboard cards ── */
+  .dashboard-grid {
+    gap: 10px !important;
+  }
+
+  .hero-overview-card {
+    padding: 12px 18px !important;
+    gap: 14px !important;
+  }
+
+  .hero-meter-wrap {
+    padding: 2px 8px !important;
+    gap: 4px !important;
+  }
+
+  .circular-meter {
+    width: 86px !important;
+    height: 86px !important;
+  }
+
+  .dashboard-analytics-bar {
+    padding: 6px 12px !important;
+    gap: 6px !important;
+  }
+
+  .card-surface {
+    padding: 11px 13px;
+  }
+
+  /* ── Buttons & tab bars ── */
+  .primary-btn:not(.btn-sm):not([style*="padding"]),
+  .secondary-btn:not(.btn-sm):not(.topbar-logout-btn):not([style*="padding"]) {
+    padding: 6px 12px !important;
+    min-height: 32px !important;
+  }
+
+  .movement-type-tab {
+    padding: 8px 12px !important;
+  }
+
+  .custody-nav-tab-btn,
+  .movements-main-tab-btn,
+  .users-nav-tab-btn,
+  .warehouse-tab-btn {
+    padding: 5px 14px !important;
+  }
+
+  .procurement-tab-pill,
+  .backup-tab-btn,
+  .reports-scope-tab-btn {
+    padding: 4px 11px !important;
+  }
+}

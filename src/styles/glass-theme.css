@@ -1,0 +1,77 @@
+/* ==========================================================================
+   Glass theme (frame surfaces only). Tables, forms, inputs and print stay solid.
+   The html:root[data-theme] prefix outranks the existing per-theme overrides.
+   ========================================================================== */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Give the glass something to blur: soft colour glows behind the whole app */
+  html:root[data-theme] {
+    background:
+      radial-gradient(900px 600px at 85% 0%, var(--page-glow-1), transparent 70%),
+      radial-gradient(900px 700px at 0% 100%, var(--page-glow-2), transparent 70%),
+      var(--bg) !important;
+    background-attachment: fixed !important;
+  }
+
+  html:root[data-theme] body,
+  html:root[data-theme] .app-shell {
+    background: transparent !important;
+  }
+
+  /* Navigation + floating bars */
+  html:root[data-theme] .topbar,
+  html:root[data-theme] .sidebar,
+  html:root[data-theme] .mobile-bottom-dock {
+    background: var(--glass-bg) !important;
+    border-color: var(--glass-border) !important;
+    box-shadow: var(--glass-shadow) !important;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%) !important;
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%) !important;
+  }
+
+  /* The mobile drawer sits over a dimmed page, so it needs more body */
+  html:root[data-theme] .sidebar.mobile-open {
+    background: var(--glass-bg-strong) !important;
+  }
+
+  /* KPI cards and the hero card (large numbers tolerate transparency) */
+  html:root[data-theme] .proc-dash-kpi-card,
+  html:root[data-theme] .kpi-card,
+  html:root[data-theme] .custody-kpi-card,
+  html:root[data-theme] .kpi-item,
+  html:root[data-theme] .hero-overview-card {
+    background: var(--glass-bg) !important;
+    border-color: var(--glass-border) !important;
+    box-shadow: var(--glass-shadow) !important;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  }
+
+  /* Modal panels: light glass, forms inside keep their solid fields */
+  html:root[data-theme] .modal-dialog {
+    background: var(--glass-bg-strong) !important;
+    border-color: var(--glass-border) !important;
+    box-shadow: var(--glass-shadow) !important;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  }
+}
+
+/* Printing and official A4 documents: always solid white */
+@media print {
+  html:root[data-theme],
+  html:root[data-theme] .topbar,
+  html:root[data-theme] .sidebar,
+  html:root[data-theme] .mobile-bottom-dock,
+  html:root[data-theme] .proc-dash-kpi-card,
+  html:root[data-theme] .kpi-card,
+  html:root[data-theme] .custody-kpi-card,
+  html:root[data-theme] .kpi-item,
+  html:root[data-theme] .hero-overview-card,
+  html:root[data-theme] .modal-dialog {
+    background: #fff !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+}
+

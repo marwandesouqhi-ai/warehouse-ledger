@@ -1,0 +1,62 @@
+/* ==========================================================================
+   MOBILE RESPONSIVE — Full Phone Support (max-width: 640px & 480px)
+   ========================================================================== */
+
+/* ── Auth Page ── */
+@media (max-width: 640px) {
+  .auth-shell {
+    padding: 12px;
+    align-items: flex-start;
+  }
+
+  .auth-panel,
+  .auth-panel.auth-panel-wide {
+    width: 100%;
+    padding: 20px 16px;
+    border-radius: var(--r-md);
+    gap: var(--space-3);
+  }
+
+  .auth-step-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+
+  .auth-btn-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .auth-btn-row .primary-btn,
+  .auth-btn-row .secondary-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-shell {
+    padding: 10px 6px;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+
+  .auth-panel,
+  .auth-panel.auth-panel-wide {
+    padding: 16px 12px;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .auth-panel h1 {
+    font-size: 1.15rem;
+    line-height: 1.35;
+  }
+
+  .auth-support-link {
+    font-size: 0.8rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+

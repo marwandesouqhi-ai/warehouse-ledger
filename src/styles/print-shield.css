@@ -1,0 +1,69 @@
+/* ==========================================================================
+   FINAL DEFINITIVE PRINT SHIELD: ABSOLUTE SUPPRESSION OF SCREEN CHROME IN PRINT
+   ========================================================================== */
+@media print {
+  header.topbar,
+  .topbar,
+  .mobile-topbar-row,
+  .mobile-native-greeting,
+  .mobile-greeting-date,
+  .mobile-greeting-title,
+  .mobile-greeting-subtitle,
+  .mobile-quick-chips,
+  .quick-chip,
+  .mobile-bottom-dock,
+  .bottom-dock-item,
+  .mobile-sidebar-backdrop,
+  .mobile-brand-pill,
+  .mobile-menu-trigger-btn,
+  .mobile-theme-toggle,
+  .topbar-meta,
+  .toolbar-actions,
+  .toolbar-search,
+  .topbar-user-wrap,
+  .theme-toggle,
+  .sidebar,
+  .app-shell > aside,
+  nav,
+  .chatbot-floating-widget,
+  .chatbot-bubble-btn,
+  .chatbot-window,
+  .inspection-editor-screen,
+  .settlement-editor-screen {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+
+  .main-panel,
+  [dir="rtl"] .main-panel,
+  [dir="ltr"] .main-panel {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+
+
+
+/* Operation controls must remain hidden even when button styles set display. */
+[hidden] { display: none !important; }
+
+/* Ultrawide 2K & 4K display constraints */
+@media screen and (min-width: 2400px) {
+  .app-shell,
+  .auth-shell,
+  .auth-wrapper {
+    max-width: 2000px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
