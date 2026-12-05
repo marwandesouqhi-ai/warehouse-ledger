@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from 'react'
+import React, { useMemo, useEffect, useState } from 'react'
 import {
   X,
   Printer,
@@ -55,11 +55,12 @@ export const OfficialInventoryReportModal: React.FC<OfficialInventoryReportModal
 
   const logoUrl = settings.logoDataUrl || settings.logoUrl
 
+  const [today] = useState(() => new Date())
   const todayArabic = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  }).format(new Date())
+  }).format(today)
 
   return (
     <AccessibleDialog

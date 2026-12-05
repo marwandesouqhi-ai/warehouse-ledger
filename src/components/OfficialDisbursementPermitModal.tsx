@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   X,
   Printer,
@@ -164,16 +164,22 @@ export const OfficialDisbursementPermitModal: React.FC<OfficialDisbursementPermi
     onClose()
   }
 
+  // Escape always calls the latest handler (fresh onClose / dirty state) without re-binding the listener.
+  const safeCloseRef = useRef(handleSafeClose)
+  useEffect(() => {
+    safeCloseRef.current = handleSafeClose
+  })
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (isSubmitting) return
-        handleSafeClose()
+        void safeCloseRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isSubmitting, isDirty, isRecorded])
+  }, [isSubmitting])
 
   function handlePrintPermit() {
     if (validationError) return

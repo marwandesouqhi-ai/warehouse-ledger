@@ -1,6 +1,6 @@
 import { canAddDepartment } from '../lib/permissions'
 import { getAccessSession } from '../lib/accessContext'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   X,
   Printer,
@@ -297,23 +297,30 @@ export const InventorySettlementModal: React.FC<InventorySettlementModalProps> =
     onClose()
   }
 
+  // Escape always calls the latest handler (fresh onClose / dirty state) without re-binding the listener.
+  const safeCloseRef = useRef(handleSafeClose)
+  useEffect(() => {
+    safeCloseRef.current = handleSafeClose
+  })
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (isSaving) return
-        handleSafeClose()
+        void safeCloseRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isSaving, isDirty])
+  }, [isSaving])
 
+  const [today] = useState(() => new Date())
   const todayArabic = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  }).format(new Date())
+  }).format(today)
 
   const logoUrl = settings.logoDataUrl || settings.logoUrl
 
@@ -684,7 +691,7 @@ export const InventorySettlementModal: React.FC<InventorySettlementModalProps> =
               <div><strong>المستودع:</strong> {currentWarehouse.name}</div>
               <div><strong>الموقع:</strong> {currentWarehouse.building}</div>
               <div><strong>تاريخ التحرير:</strong> {todayArabic}</div>
-              <div><strong>رقم المحضر:</strong> STL-{currentWarehouse.id.toUpperCase()}-{new Date().getFullYear()}</div>
+              <div><strong>رقم المحضر:</strong> STL-{currentWarehouse.id.toUpperCase()}-{today.getFullYear()}</div>
             </div>
           </header>
 

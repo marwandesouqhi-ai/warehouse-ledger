@@ -1,6 +1,6 @@
 import { canAddDepartment } from '../lib/permissions'
 import { getAccessSession } from '../lib/accessContext'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   X,
   Printer,
@@ -307,16 +307,22 @@ export const TechnicalInspectionModal: React.FC<TechnicalInspectionModalProps> =
     onClose()
   }
 
+  // Escape always calls the latest handler (fresh onClose / dirty state) without re-binding the listener.
+  const safeCloseRef = useRef(handleSafeClose)
+  useEffect(() => {
+    safeCloseRef.current = handleSafeClose
+  })
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (isSaving) return
-        handleSafeClose()
+        void safeCloseRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isSaving, isDirty])
+  }, [isSaving])
 
   return (
     <AccessibleDialog
