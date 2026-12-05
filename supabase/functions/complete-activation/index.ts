@@ -508,8 +508,8 @@ serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "حدث خطأ غير متوقع أثناء تفعيل الحساب."
-    return new Response(JSON.stringify({ error: message }), {
+    console.error("complete-activation failed:", err instanceof Error ? err.message : String(err))
+    return new Response(JSON.stringify({ error: "حدث خطأ غير متوقع أثناء تفعيل الحساب." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     })

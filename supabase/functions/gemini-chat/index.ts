@@ -127,14 +127,29 @@ serve(async (req: Request) => {
       })
     }
 
-    if (isRateLimited(user.id)) {
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+
+    // Shared limit via DB (works across instances/cold starts); falls back to the
+    // per-instance counter only if the RPC itself fails.
+    let limited: boolean
+    const { data: allowed, error: quotaErr } = await supabaseAdmin.rpc("consume_chat_quota", {
+      p_user_id: user.id,
+      p_max: RATE_MAX,
+      p_window_seconds: RATE_WINDOW_MS / 1000,
+    })
+    if (quotaErr || typeof allowed !== "boolean") {
+      console.error("gemini-chat consume_chat_quota failed:", quotaErr?.message ?? "unexpected result")
+      limited = isRateLimited(user.id)
+    } else {
+      limited = !allowed
+    }
+    if (limited) {
       return new Response(JSON.stringify({ error: "عدد الطلبات كبير جداً، حاول بعد دقيقة." }), {
         status: 429,
         headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": "60" },
       })
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
     const { data: appUser } = await supabaseAdmin
       .from("app_users")
       .select("role, department, status")
