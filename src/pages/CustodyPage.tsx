@@ -116,6 +116,17 @@ type CustodyPageProps = {
   onSaveMovement?: (movement: FixtureMovement, redirectPath?: string | null) => Promise<void>
 }
 
+/** Current date for print headers; refreshed right before printing so a page left open overnight stays correct. */
+function usePrintDate() {
+  const [date, setDate] = useState(() => new Date())
+  useEffect(() => {
+    const refresh = () => setDate(new Date())
+    window.addEventListener('beforeprint', refresh)
+    return () => window.removeEventListener('beforeprint', refresh)
+  }, [])
+  return date
+}
+
 export default function CustodyPage({
   currency: propCurrency,
   settings: propSettings,
@@ -131,28 +142,41 @@ export default function CustodyPage({
   const canDeleteItem = isSystemAdmin || canPageAction(session, 'custody', 'delete')
   const settings = propSettings || loadAppSettings()
   const currency = propCurrency || settings.currency || 'EGP'
-  const [items, setItems] = useState<CustodyItem[]>(loadCustodyItems)
+  const printDate = usePrintDate()
+  const [items, setItems] = useState<CustodyItem[]>(() => {
+    const loaded = loadCustodyItems()
+    // Admin-only repair of the local copy: restore workshop custody if truncated, and make sure the main warehouse exists.
+    if (!isSystemAdmin) return loaded
+    if (loaded.filter((i) => i.warehouseId === 'engineering_workshops').length < 81) return loaded
+    if (!loaded.some((i) => i.warehouseId === 'main') && fixtureCustodyItems.length > 0) {
+      const merged = [...fixtureCustodyItems.map((i) => ({ ...i })), ...loaded]
+      saveCustodyItems(merged)
+      return merged
+    }
+    return loaded
+  })
 
   const [searchParams] = useSearchParams()
-  const [mainTab, setMainTab] = useState<'items' | 'disbursements'>(() => {
-    return searchParams.get('tab') === 'disbursements' ? 'disbursements' : 'items'
+  const tabParam = searchParams.get('tab')
+  const [selectedMainTab, setMainTab] = useState<'items' | 'disbursements'>(() => {
+    return tabParam === 'disbursements' ? 'disbursements' : 'items'
   })
+  // A ?tab= change in the URL selects that tab (adjusted during render, not in an effect).
+  const [seenTabParam, setSeenTabParam] = useState(tabParam)
+  if (tabParam !== seenTabParam) {
+    setSeenTabParam(tabParam)
+    if (tabParam === 'disbursements' || tabParam === 'items') setMainTab(tabParam)
+  }
 
   const showItemsTab = canViewTab(session, 'custody', 'items')
   const showDisbTab = canViewTab(session, 'custody', 'disbursements')
-  useEffect(() => {
-    if (mainTab === 'items' && !showItemsTab && showDisbTab) setMainTab('disbursements')
-    if (mainTab === 'disbursements' && !showDisbTab && showItemsTab) setMainTab('items')
-  }, [mainTab, showItemsTab, showDisbTab])
-
-  useEffect(() => {
-    const tabParam = searchParams.get('tab')
-    if (tabParam === 'disbursements') {
-      setMainTab('disbursements')
-    } else if (tabParam === 'items') {
-      setMainTab('items')
-    }
-  }, [searchParams])
+  // Fall back to the tab the user is allowed to see.
+  const mainTab: 'items' | 'disbursements' =
+    selectedMainTab === 'items' && !showItemsTab && showDisbTab
+      ? 'disbursements'
+      : selectedMainTab === 'disbursements' && !showDisbTab && showItemsTab
+        ? 'items'
+        : selectedMainTab
 
   const storedOrPropMovements = propMovements && propMovements.length > 0 ? propMovements : getStoredMovements()
   const outwardMovements = useMemo(() => {
@@ -174,22 +198,22 @@ export default function CustodyPage({
     return 'main'
   })
 
-  useEffect(() => {
-    if (resolvedUrlWh && WAREHOUSES.some((w) => w.id === resolvedUrlWh)) {
-      setActiveWarehouseId(resolvedUrlWh)
-    }
-  }, [resolvedUrlWh])
+  const [seenUrlWh, setSeenUrlWh] = useState(resolvedUrlWh)
+  if (resolvedUrlWh !== seenUrlWh) {
+    setSeenUrlWh(resolvedUrlWh)
+    if (resolvedUrlWh && WAREHOUSES.some((w) => w.id === resolvedUrlWh)) setActiveWarehouseId(resolvedUrlWh)
+  }
 
   const [searchTerm, setSearchTerm] = useState(globalSearchTerm || '')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [selectedCondition, setSelectedCondition] = useState<string>('all')
   const [selectedType, setSelectedType] = useState<string>('all')
 
-  useEffect(() => {
-    if (globalSearchTerm !== undefined) {
-      setSearchTerm(globalSearchTerm)
-    }
-  }, [globalSearchTerm])
+  const [seenGlobalSearch, setSeenGlobalSearch] = useState(globalSearchTerm)
+  if (globalSearchTerm !== seenGlobalSearch) {
+    setSeenGlobalSearch(globalSearchTerm)
+    if (globalSearchTerm !== undefined) setSearchTerm(globalSearchTerm)
+  }
 
   useEffect(() => {
     function handleSyncUpdate() {
@@ -197,22 +221,6 @@ export default function CustodyPage({
     }
     window.addEventListener('custody-changed', handleSyncUpdate)
     window.addEventListener('storage', handleSyncUpdate)
-
-    // Ensure main warehouse items exist locally if missing and restore workshop custody if truncated
-    setItems((currentItems) => {
-      if (!isSystemAdmin) return currentItems
-      const wsCount = currentItems.filter((i) => i.warehouseId === 'engineering_workshops').length
-      if (wsCount < 81) {
-        return loadCustodyItems()
-      }
-      const hasMain = currentItems.some((i) => i.warehouseId === 'main')
-      if (!hasMain && fixtureCustodyItems.length > 0) {
-        const merged = [...fixtureCustodyItems.map((i) => ({ ...i })), ...currentItems]
-        saveCustodyItems(merged)
-        return merged
-      }
-      return currentItems
-    })
 
     // Direct cloud sync on mount to ensure complete and up-to-date records
     let isMounted = true
@@ -240,7 +248,7 @@ export default function CustodyPage({
       window.removeEventListener('custody-changed', handleSyncUpdate)
       window.removeEventListener('storage', handleSyncUpdate)
     }
-  }, [])
+  }, [isSystemAdmin])
 
   // Modals state
   const [editingItem, setEditingItem] = useState<CustodyItem | null>(null)
@@ -1768,7 +1776,7 @@ export default function CustodyPage({
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
-                }).format(new Date())}
+                }).format(printDate)}
               </span>
             </div>
             <div className="print-meta-item">
@@ -1924,6 +1932,7 @@ function CustodyItemModal({
   onClose: () => void
 }) {
   const [today] = useState(() => getCairoDateString())
+  const [generatedCode] = useState(() => `CUS-${Date.now().toString().slice(-4)}`)
 
   const initialQty = initialItem?.quantity || 1
   const initialUnit = initialItem?.unit || 'جهاز'
@@ -2051,7 +2060,7 @@ function CustodyItemModal({
               <input
                 name="code"
                 required
-                defaultValue={initialItem?.code || `CUS-${Date.now().toString().slice(-4)}`}
+                defaultValue={initialItem?.code || generatedCode}
                 placeholder="مثال: MED-MIC-101"
               />
             </label>
@@ -2418,7 +2427,7 @@ function SupplyFromMainModal({
   const [quantity, setQuantity] = useState<number>(1)
   const [recipientCustodian, setRecipientCustodian] = useState<string>('')
   const [newLocation, setNewLocation] = useState<string>('')
-  const [permitNo, setPermitNo] = useState<string>(`صرف-${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`)
+  const [permitNo, setPermitNo] = useState<string>(() => `صرف-${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`)
   const [error, setError] = useState<string>('')
 
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -3030,42 +3039,29 @@ function NewDisbursementModal({
     return items.filter((i) => i.warehouseId === sourceWarehouseId && i.quantity > 0)
   }, [items, sourceWarehouseId])
 
-  const [selectedItemId, setSelectedItemId] = useState<string>(() => sourceItems[0]?.id || '')
-  const [selectedItemName, setSelectedItemName] = useState<string>(() => sourceItems[0]?.name || '')
+  // What the user picked; the effective selection below falls back to the first available item.
+  const [pickedItemId, setPickedItemId] = useState<string>('')
+  const [pickedItemName, setPickedItemName] = useState<string>('')
 
   // Clear dependent state when the source warehouse changes
   const handleSourceWarehouseChange = (newWhId: string) => {
     setSourceWarehouseId(newWhId)
-    setSelectedItemId('')
-    setSelectedItemName('')
+    setPickedItemId('')
+    setPickedItemName('')
     setQuantity(1)
     setUnitPrice(0)
     setErrorMsg('')
   }
 
-  useEffect(() => {
-    if (sourceItems.length > 0) {
-      const match = sourceItems.find((i) => i.id === selectedItemId || i.name === selectedItemName)
-      if (match) {
-        if (selectedItemId !== match.id) setSelectedItemId(match.id)
-        if (selectedItemName !== match.name) setSelectedItemName(match.name)
-      } else {
-        setSelectedItemId(sourceItems[0].id)
-        setSelectedItemName(sourceItems[0].name)
-      }
-    } else {
-      setSelectedItemId('')
-      setSelectedItemName('')
-    }
-  }, [sourceWarehouseId, sourceItems, selectedItemId, selectedItemName])
-
   const currentItem = useMemo(() => {
-    if (selectedItemId) {
-      const byId = sourceItems.find((i) => i.id === selectedItemId)
+    if (pickedItemId) {
+      const byId = sourceItems.find((i) => i.id === pickedItemId)
       if (byId) return byId
     }
-    return sourceItems.find((i) => i.name === selectedItemName)
-  }, [sourceItems, selectedItemId, selectedItemName])
+    return sourceItems.find((i) => i.name === pickedItemName) ?? sourceItems[0]
+  }, [sourceItems, pickedItemId, pickedItemName])
+  const selectedItemId = currentItem?.id ?? ''
+  const selectedItemName = currentItem?.name ?? ''
 
   const availableQty = currentItem ? currentItem.quantity : 0
 
@@ -3215,8 +3211,8 @@ function NewDisbursementModal({
                     onChange={(e) => {
                       const found = sourceItems.find((it) => it.id === e.target.value)
                       if (found) {
-                        setSelectedItemId(found.id)
-                        setSelectedItemName(found.name)
+                        setPickedItemId(found.id)
+                        setPickedItemName(found.name)
                       }
                     }}
                     className="form-input-themed"
