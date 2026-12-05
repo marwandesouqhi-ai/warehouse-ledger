@@ -148,6 +148,12 @@ export const ROUTE_METADATA_MAP: Record<string, RouteMeta> = {
     subtitle: 'مخصصات الميزانية للأقسام والكليات ومتابعة المنصرف',
     breadcrumbs: [{ label: 'الرئيسية', to: '/' }, { label: 'الميزانية والتخطيط' }],
   },
+  '/apps': {
+    path: '/apps',
+    title: 'التطبيقات',
+    subtitle: 'أجزاء النظام المتاحة لك والانتقال السريع إلى شاشاتها',
+    breadcrumbs: [{ label: 'الرئيسية', to: '/' }, { label: 'التطبيقات' }],
+  },
   '/support': {
     path: '/support',
     title: 'الدعم الفني والمساعدة',

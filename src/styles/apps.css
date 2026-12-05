@@ -1,0 +1,106 @@
+/* Apps launcher screen (/apps) and the sidebar shortcut to it. */
+.apps-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.apps-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.apps-card.is-disabled {
+  opacity: 0.72;
+}
+
+.apps-card-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.apps-card-head h3 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+
+.apps-card-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.apps-card-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.apps-card-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.apps-card-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.apps-card-links a:hover,
+.apps-card-links a:focus-visible {
+  background: var(--accent-wash);
+}
+
+.apps-card-open,
+.apps-card-off .secondary-btn {
+  margin-top: auto;
+  text-align: center;
+  text-decoration: none;
+}
+
+.apps-card-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.apps-card-badge {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.apps-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.nav-apps-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}

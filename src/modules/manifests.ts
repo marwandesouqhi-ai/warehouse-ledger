@@ -32,6 +32,7 @@ export const MODULE_MANIFESTS: ModuleManifest[] = [
     order: 10,
     dependsOn: [],
     core: true,
+    aliasPaths: ['/apps'],
     menu: [{ id: 'home', to: '/', label: 'الرئيسية (المنظومة الموحدة)', icon: LayoutDashboard }],
   },
   {

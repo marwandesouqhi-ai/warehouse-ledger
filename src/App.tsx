@@ -21,6 +21,7 @@ import {
   Headphones,
   History,
   LayoutDashboard,
+  LayoutGrid,
   LogIn,
   LogOut,
   Menu,
@@ -88,6 +89,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { PageLoadingFallback } from './components/PageLoadingFallback'
 
 // Requirement #10: Lazy-load route pages with loading and error boundaries
+const AppsPage = lazy(() => import('./pages/AppsPage'))
 const AuditLogPage = lazy(() => import('./pages/AuditLogPage'))
 const CustodyPage = lazy(() => import('./pages/CustodyPage'))
 const PurchasesPage = lazy(() => import('./pages/PurchasesPage'))
@@ -499,6 +501,7 @@ function App() {
   )
 
   const sessionUserId = session?.user?.id
+  const hasSession = session !== null
   useEffect(() => {
     if (sessionUserId) void refreshModuleStates()
   }, [sessionUserId])
@@ -710,7 +713,8 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!supabase || !session) return
+    // Depends on the user id, not the session object: a token refresh swaps the object and must not reload all data.
+    if (!supabase || !hasSession) return
 
     let active = true
     setSyncStatus('loading')
@@ -730,7 +734,7 @@ function App() {
       const [movementsResult, settingsResult, custodyResult, _usersResult] = await Promise.allSettled([
         withTimeout(fetchMovements(), 5000, 'سجل الحركات'),
         withTimeout(fetchAppSettingsFromCloud(), 4000, 'إعدادات المؤسسة'),
-        getDashboardScope(session) !== 'purchases_only'
+        dashboardScope !== 'purchases_only'
           ? withTimeout(fetchCustodyItemsFromCloud(), 5000, 'عهدة المخازن')
           : Promise.resolve(null),
         isSystemAdmin
@@ -755,7 +759,7 @@ function App() {
             if (cached) {
               const parsed = JSON.parse(cached) as unknown
               if (Array.isArray(parsed) && parsed.length > 0) {
-                await withTimeout(saveMovements(parsed as FixtureMovement[], session?.user?.id), 4000, 'حفظ الحركات الأولية')
+                await withTimeout(saveMovements(parsed as FixtureMovement[], sessionUserId), 4000, 'حفظ الحركات الأولية')
                 remoteMovements = await withTimeout(fetchMovements(), 4000, 'إعادة قراءة الحركات')
               }
             }
@@ -811,7 +815,7 @@ function App() {
     return () => {
       active = false
     }
-  }, [session?.user?.id, isSystemAdmin, syncNonce])
+  }, [hasSession, sessionUserId, dashboardScope, isSystemAdmin, syncNonce])
 
   // The data API answered 401: try to refresh the token once; if that fails the session is over, so ask the user to sign in again.
   useEffect(() => {
@@ -1484,6 +1488,15 @@ function App() {
           </div>
 
           <nav className="nav" aria-label="التنقل الرئيسي">
+            <NavLink
+              to="/apps"
+              title="التطبيقات"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) => `nav-item nav-apps-link ${isActive ? 'active' : ''}`}
+            >
+              <LayoutGrid size={18} aria-hidden="true" />
+              <span>التطبيقات</span>
+            </NavLink>
             {navSections.map((section) => (
               <div key={section.id} className="nav-section">
                 <div className="nav-section-title">{section.title}</div>
@@ -2964,6 +2977,7 @@ function App() {
             path="/support"
             element={<SupportPage session={session} />}
           />
+          <Route path="/apps" element={<AppsPage session={session} />} />
           <Route path="*" element={<NotFoundPage />} />
           </Routes>
                 )}
