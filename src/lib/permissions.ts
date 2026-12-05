@@ -386,9 +386,13 @@ export function canAccessProcurementModule(
   return ['system_admin', 'admin', 'procurement_admin', 'procurement_employee', 'purchasing_staff'].includes(role)
 }
 
-/**
- * canViewPage — هل المستخدم يملك صلاحية عرض صفحة معينة في الـ nav؟
- */
+/** Pages that are not customisable through the access matrix. */
+const NON_MATRIX_PAGE_ROUTES: Record<string, string> = {
+  audit: '/audit', users: '/users', settings: '/settings',
+  notifications: '/notifications', support: '/support',
+  telegram_bot: '/telegram-bot', chatbot_admin: '/chatbot-admin',
+}
+
 /**
  * canViewPage — هل المستخدم يملك صلاحية عرض صفحة معينة في الـ nav؟
  */
@@ -406,15 +410,10 @@ export function canViewPage(
   }
   if (page === 'procurement') page = 'purchases'
 
-  const routes: Record<string, string> = {
-    purchases: '/purchases', suppliers: '/suppliers', quotes: '/quotes',
-    custody: '/custody', reports: '/reports', imports: '/imports', quality: '/quality',
-    audit: '/audit', users: '/users', settings: '/settings', contracts: '/contracts',
-    requests: '/requests', analytics: '/analytics', notifications: '/notifications',
-    asset_history: '/asset-history', financial_reports: '/financial-reports',
-    budget: '/budget', support: '/support', telegram_bot: '/telegram-bot', chatbot_admin: '/chatbot-admin',
-  }
-  return routes[page] ? canAccessRoute(session, routes[page]) : false
+  // Pages with a matrix entry resolve to the matrix route, so the nav check and the route guard
+  // can never disagree (e.g. suppliers = /purchases/suppliers, not the legacy /suppliers redirect).
+  const route = MATRIX_PAGES.find((p) => p.key === page)?.route ?? NON_MATRIX_PAGE_ROUTES[page]
+  return route ? canAccessRoute(session, route) : false
 }
 
 /**

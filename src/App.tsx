@@ -5,12 +5,9 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import type { Session } from '@supabase/supabase-js'
 import {
   Activity,
-  Bell,
-  FileText,
   ArrowDownToLine,
   ArrowLeft,
   BarChart3,
-  Bot,
   Boxes,
   Building2,
   CalendarDays,
@@ -33,15 +30,12 @@ import {
   Percent,
   Receipt,
   Search,
-  Settings2,
   ShieldAlert,
-  ShoppingCart,
   Smartphone,
   Sparkles,
   Sun,
   Trash2,
   TrendingUp,
-  UsersRound,
   Warehouse,
   X,
 } from 'lucide-react'
@@ -82,6 +76,10 @@ import {
   syncUsersWithCloud,
 } from './lib/localUsers'
 import { isSafeImageUrl, toSafeUserErrorMessage } from './lib/security'
+import { buildNavSections, getModule } from './modules/navigation'
+import { refreshModuleStates, useModuleStates } from './modules/moduleStore'
+import { isPathEnabled, moduleIdForPath, resolveDashboardTab } from './modules/state'
+import { ModuleDisabledScreen } from './components/ModuleDisabledScreen'
 import { startAutoBackupWatcher } from './lib/autoBackupEngine'
 import { usePwaInstall } from './lib/pwa'
 import AuthPage from './pages/AuthPage'
@@ -302,13 +300,36 @@ function App() {
     if (!mobileMenuOpen) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileMenuOpen(false)
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const drawer = document.getElementById('app-sidebar')
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const getFocusable = () =>
+      drawer ? Array.from(drawer.querySelectorAll<HTMLElement>(focusableSelector)).filter((el) => el.offsetParent !== null) : []
+    getFocusable()[0]?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = getFocusable()
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (event.shiftKey && (active === first || !drawer?.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !drawer?.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
     }
-    document.addEventListener('keydown', closeOnEscape)
+    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', closeOnEscape)
+      document.removeEventListener('keydown', onKeyDown)
+      opener?.focus()
     }
   }, [mobileMenuOpen])
 
@@ -391,6 +412,7 @@ function App() {
   // Custody and Dashboard Analytics State
   const [custodyItems, setCustodyItems] = useState<CustodyItem[]>([])
   const dashboardScope = getDashboardScope(session)
+  const enabledModules = useModuleStates()
   function updateAccessSession(next: Session | null) {
     if (prepareAccessContext(next)) {
       setMovements([])
@@ -402,12 +424,14 @@ function App() {
     dashboardScope === 'purchases_only' ? 'procurement' : 'all'
   )
 
+  const activeDashboardTab = resolveDashboardTab(dashboardAnalyticsTab, enabledModules)
+
   useEffect(() => {
-    if (dashboardScope === 'purchases_only') {
-      setDashboardAnalyticsTab('procurement')
-    } else if (dashboardScope === 'warehouse_only' && dashboardAnalyticsTab === 'procurement') {
-      setDashboardAnalyticsTab('movements')
-    }
+    setDashboardAnalyticsTab((current) => {
+      if (dashboardScope === 'purchases_only') return 'procurement'
+      if (dashboardScope === 'warehouse_only' && current === 'procurement') return 'movements'
+      return current
+    })
   }, [dashboardScope])
 
   useEffect(() => {
@@ -474,128 +498,15 @@ function App() {
     'مستخدم'
   )
 
-  const navSections = useMemo(() => {
-    const sections: Array<{
-      id: string
-      title: string
-      items: Array<{ to: string; label: string; mark: string; icon: typeof LayoutDashboard }>
-    }> = []
+  const sessionUserId = session?.user?.id
+  useEffect(() => {
+    if (sessionUserId) void refreshModuleStates()
+  }, [sessionUserId])
 
-    const scope = getDashboardScope(session)
-
-    if (scope === 'purchases_only') {
-      // ── قسم المشتريات مخصص لموظفي ومشرفي المشتريات فقط ──
-      const procurementItems = [
-        { to: '/', label: 'الرئيسية (لوحة المشتريات)', mark: '', icon: LayoutDashboard },
-        { to: '/purchases', label: 'فواتير وتوريدات الشراء', mark: '', icon: ShoppingCart },
-        { to: '/purchases/suppliers', label: 'إدارة الموردين والشركات', mark: '', icon: Building2 },
-        { to: '/purchases/quotes', label: 'عروض الأسعار وأوامر الشراء', mark: '', icon: FileSpreadsheet },
-        { to: '/purchases/contracts', label: 'عقود الموردين', mark: '', icon: FileText },
-        { to: '/reports', label: 'تقارير المشتريات والتوريد', mark: '', icon: FileSpreadsheet },
-      ]
-      sections.push({ id: 'procurement', title: 'إدارة المشتريات والتوريدات', items: procurementItems })
-    } else if (scope === 'warehouse_only') {
-      // ── قسم المخازن مخصص لموظفي ومشرفي المخازن فقط ──
-      const warehouseItems = [
-        { to: '/', label: 'الرئيسية (لوحة المخازن)', mark: '', icon: LayoutDashboard },
-      ]
-      if (canViewPage(session, 'requests')) {
-        warehouseItems.push({ to: '/requests', label: 'طلبات الصرف الداخلي', mark: '', icon: ClipboardList })
-      }
-      if (canViewPage(session, 'custody')) {
-        warehouseItems.push({ to: '/custody', label: 'عهدة المخازن وأصول الكليات', mark: '', icon: Building2 })
-      }
-      if (canViewPage(session, 'asset_history')) {
-        warehouseItems.push({ to: '/asset-history', label: 'سجل حركة الأصول', mark: '', icon: History })
-      }
-      if (canViewPage(session, 'analytics')) {
-        warehouseItems.push({ to: '/analytics', label: 'تحليلات المخزون والدوران', mark: '', icon: BarChart3 })
-      }
-      if (canViewPage(session, 'quality')) {
-        warehouseItems.push({ to: '/quality', label: 'فحص الجودة', mark: totalQualityIssues > 0 ? `${totalQualityIssues}` : '', icon: ShieldAlert })
-      }
-      if (canViewPage(session, 'reports')) {
-        warehouseItems.push({ to: '/reports', label: 'تقارير العهدة والمخزون', mark: '', icon: FileSpreadsheet })
-      }
-      sections.push({ id: 'warehouse', title: 'إدارة المخزن والتشغيل', items: warehouseItems })
-    } else {
-      // ── لوحة القيادة الموحدة والشاملة للإدارة والسيستم أدمن ──
-      const overviewItems = [
-        { to: '/', label: 'الرئيسية (المنظومة الموحدة)', mark: '', icon: LayoutDashboard },
-      ]
-      sections.push({ id: 'overview', title: 'القيادة الاستراتيجية', items: overviewItems })
-
-      const warehouseItems = []
-      if (canViewPage(session, 'requests')) {
-        warehouseItems.push({ to: '/requests', label: 'طلبات الصرف الداخلي', mark: '', icon: ClipboardList })
-      }
-      if (canViewPage(session, 'custody')) {
-        warehouseItems.push({ to: '/custody', label: 'عهدة المخازن وأصول الكليات', mark: '', icon: Building2 })
-      }
-      if (canViewPage(session, 'asset_history')) {
-        warehouseItems.push({ to: '/asset-history', label: 'سجل حركة الأصول', mark: '', icon: History })
-      }
-      if (canViewPage(session, 'quality')) {
-        warehouseItems.push({ to: '/quality', label: 'فحص جودة المخزون', mark: totalQualityIssues > 0 ? `${totalQualityIssues}` : '', icon: ShieldAlert })
-      }
-      if (warehouseItems.length > 0) {
-        sections.push({ id: 'warehouse', title: 'إدارة المخازن والتشغيل', items: warehouseItems })
-      }
-
-      const procurementItems = []
-      if (canViewPage(session, 'purchases')) {
-        procurementItems.push({ to: '/purchases', label: 'فواتير وتوريدات الشراء', mark: '', icon: ShoppingCart })
-        procurementItems.push({ to: '/purchases/suppliers', label: 'إدارة الموردين والشركات', mark: '', icon: Building2 })
-        procurementItems.push({ to: '/purchases/quotes', label: 'عروض الأسعار وأوامر الشراء', mark: '', icon: FileSpreadsheet })
-        procurementItems.push({ to: '/purchases/contracts', label: 'عقود الموردين', mark: '', icon: FileText })
-      }
-      if (procurementItems.length > 0) {
-        sections.push({ id: 'procurement', title: 'المشتريات والتوريدات', items: procurementItems })
-      }
-
-      const analyticsItems = []
-      if (canViewPage(session, 'analytics')) {
-        analyticsItems.push({ to: '/analytics', label: 'تحليلات المخزون والدوران', mark: '', icon: BarChart3 })
-      }
-      if (canViewPage(session, 'financial_reports')) {
-        analyticsItems.push({ to: '/financial-reports', label: 'التقارير المالية الدورية', mark: '', icon: FileSpreadsheet })
-      }
-      if (canViewPage(session, 'budget')) {
-        analyticsItems.push({ to: '/budget', label: 'الميزانية والتخطيط', mark: '', icon: CircleDollarSign })
-      }
-      if (canViewPage(session, 'reports')) {
-        analyticsItems.push({ to: '/reports', label: 'التقارير الشاملة', mark: '', icon: FileSpreadsheet })
-      }
-      if (analyticsItems.length > 0) {
-        sections.push({ id: 'analytics_and_finance', title: 'التحليلات والموازنة', items: analyticsItems })
-      }
-
-      const adminItems = []
-      if (canViewPage(session, 'audit')) {
-        adminItems.push({ to: '/audit', label: 'سجل العمليات والتدقيق', mark: '', icon: History })
-      }
-      if (canViewPage(session, 'users')) {
-        adminItems.push({ to: '/users', label: 'المستخدمون والصلاحيات', mark: '', icon: UsersRound })
-      }
-      if (canViewPage(session, 'chatbot_admin')) {
-        adminItems.push({ to: '/chatbot-admin', label: 'إدارة وتوجيه المساعد الذكي', mark: 'AI', icon: Bot })
-      }
-      if (canViewPage(session, 'settings')) {
-        adminItems.push({ to: '/settings', label: 'إعدادات المؤسسة', mark: '', icon: Settings2 })
-      }
-      if (adminItems.length > 0) {
-        sections.push({ id: 'admin', title: 'الإدارة والأمان', items: adminItems })
-      }
-    }
-
-    const supportItems = [
-      { to: '/notifications', label: 'نظام الإشعارات', mark: '', icon: Bell },
-      { to: '/support', label: 'الدعم الفني', mark: '', icon: Headphones },
-    ]
-    sections.push({ id: 'support', title: 'المساعدة والدعم', items: supportItems })
-
-    return sections
-  }, [totalQualityIssues, session])
+  const navSections = useMemo(
+    () => buildNavSections(session, { qualityIssues: totalQualityIssues, enabledModules }),
+    [totalQualityIssues, session, enabledModules],
+  )
 
   const stockStatusConfig = useMemo(() => {
     if (movements.length === 0) {
@@ -1806,11 +1717,18 @@ function App() {
           >
             <ErrorBoundary>
               <Suspense fallback={<PageLoadingFallback />}>
+                {!isPathEnabled(enabledModules, location.pathname) ? (
+                  <ModuleDisabledScreen moduleName={getModule(moduleIdForPath(location.pathname) ?? '')?.name ?? 'الموديول'} />
+                ) : (
                 <Routes location={location}>
           <Route
             path="/"
             element={
-              dashboardScope === 'purchases_only' ? (
+              dashboardScope === 'purchases_only' && !enabledModules.procurement ? (
+                <ModuleDisabledScreen moduleName={getModule('procurement')?.name ?? 'المشتريات'} />
+              ) : dashboardScope === 'warehouse_only' && !enabledModules.warehouse ? (
+                <ModuleDisabledScreen moduleName={getModule('warehouse')?.name ?? 'المخازن'} />
+              ) : dashboardScope === 'purchases_only' ? (
                 /* ─── 1. لوحة تحليلات إدارة المشتريات والتوريدات المخصصة ─── */
                 <section className="dashboard-grid purchases-only-dashboard">
                   <div className="hero-overview-card card-surface">
@@ -2297,40 +2215,46 @@ function App() {
                     <div className="flex gap-2 flex-wrap">
                       <button
                         type="button"
-                        className={`secondary-btn ${dashboardAnalyticsTab === 'all' ? 'active' : ''}`}
+                        className={`secondary-btn ${activeDashboardTab === 'all' ? 'active' : ''}`}
                         onClick={() => setDashboardAnalyticsTab('all')}
                       >
                         <Sparkles size={14} /> المنظومة الموحدة الشاملة (القسمين)
                       </button>
 
+                      {enabledModules.warehouse && (
                       <button
                         type="button"
-                        className={`secondary-btn ${dashboardAnalyticsTab === 'movements' ? 'active' : ''}`}
+                        className={`secondary-btn ${activeDashboardTab === 'movements' ? 'active' : ''}`}
                         onClick={() => setDashboardAnalyticsTab('movements')}
                       >
                         <TrendingUp size={14} /> تحليلات إدارة المخازن والعهدة
                       </button>
+                      )}
 
+                      {enabledModules.procurement && (
                       <button
                         type="button"
-                        className={`secondary-btn ${dashboardAnalyticsTab === 'procurement' ? 'active' : ''}`}
+                        className={`secondary-btn ${activeDashboardTab === 'procurement' ? 'active' : ''}`}
                         onClick={() => setDashboardAnalyticsTab('procurement')}
                       >
                         <Receipt size={14} /> تحليلات إدارة المشتريات والعقود
                       </button>
+                      )}
 
+                      {enabledModules.warehouse && (
                       <button
                         type="button"
-                        className={`secondary-btn ${dashboardAnalyticsTab === 'custody' ? 'active' : ''}`}
+                        className={`secondary-btn ${activeDashboardTab === 'custody' ? 'active' : ''}`}
                         onClick={() => setDashboardAnalyticsTab('custody')}
                       >
                         <Building2 size={14} /> عهد كليات الجامعة (8 مخازن)
                       </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Procurement Analytics View */}
-                  {(dashboardAnalyticsTab === 'all' || dashboardAnalyticsTab === 'procurement') && (
+                  {enabledModules.procurement && (activeDashboardTab === 'all' || activeDashboardTab === 'procurement') && (
                     <div className="mt-2">
                       <ProcurementAnalyticsDashboard
                         movements={movements}
@@ -2341,7 +2265,7 @@ function App() {
                   )}
 
                   {/* Movements Analytics: Gauges, KPIs, Chart */}
-                  {(dashboardAnalyticsTab === 'all' || dashboardAnalyticsTab === 'movements') && (
+                  {enabledModules.warehouse && (activeDashboardTab === 'all' || activeDashboardTab === 'movements') && (
                     <>
                       <div className="operational-strip">
                         <div className="op-gauge-card card-surface">
@@ -2542,7 +2466,7 @@ function App() {
                   )}
 
                   {/* Custody View */}
-                  {(dashboardAnalyticsTab === 'all' || dashboardAnalyticsTab === 'custody') && (
+                  {enabledModules.warehouse && (activeDashboardTab === 'all' || activeDashboardTab === 'custody') && (
                     <div className="mt-2">
                       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
                         <div className="flex items-center gap-2">
@@ -2563,7 +2487,7 @@ function App() {
                   )}
 
                   {/* Recent Table in Unified View */}
-                  {dashboardAnalyticsTab !== 'procurement' && (
+                  {enabledModules.warehouse && activeDashboardTab !== 'procurement' && (
                     <div className="lower-grid">
                       <div className="card-surface table-card">
                         <div className="section-head table-section-head">
@@ -3042,6 +2966,7 @@ function App() {
           />
           <Route path="*" element={<NotFoundPage />} />
           </Routes>
+                )}
         </Suspense>
       </ErrorBoundary>
     </motion.div>
@@ -3195,19 +3120,19 @@ function App() {
           <LayoutDashboard size={20} />
           <span>الرئيسية</span>
         </NavLink>
-        {canAccessRoute(session, '/purchases') && (
+        {canAccessRoute(session, '/purchases') && isPathEnabled(enabledModules, '/purchases') && (
           <NavLink to="/purchases" className={({ isActive }) => `bottom-dock-item ${isActive ? 'active' : ''}`}>
             <Receipt size={20} />
             <span>المشتريات</span>
           </NavLink>
         )}
-        {canViewPage(session, 'custody') && (
+        {canViewPage(session, 'custody') && isPathEnabled(enabledModules, '/custody') && (
           <NavLink to="/custody" className={({ isActive }) => `bottom-dock-item ${isActive ? 'active' : ''}`}>
             <Boxes size={20} />
             <span>المخازن</span>
           </NavLink>
         )}
-        {canAccessRoute(session, '/reports') && (
+        {canAccessRoute(session, '/reports') && isPathEnabled(enabledModules, '/reports') && (
           <NavLink to="/reports" className={({ isActive }) => `bottom-dock-item ${isActive ? 'active' : ''}`}>
             <FileSpreadsheet size={20} />
             <span>التقارير</span>

@@ -1,0 +1,16 @@
+DROP POLICY IF EXISTS module_gate ON public.custody_items;
+DROP POLICY IF EXISTS module_gate ON public.disbursement_requests;
+DROP POLICY IF EXISTS module_gate ON public.technical_inspections;
+DROP POLICY IF EXISTS module_gate ON public.inventory_settlements;
+DROP POLICY IF EXISTS module_gate ON public.asset_movement_log;
+DROP POLICY IF EXISTS module_gate ON public.suppliers;
+DROP POLICY IF EXISTS module_gate ON public.purchase_requests;
+DROP POLICY IF EXISTS module_gate ON public.purchase_request_items;
+DROP POLICY IF EXISTS module_gate ON public.purchase_request_approvals;
+DROP POLICY IF EXISTS module_gate ON public.supplier_quotes;
+DROP POLICY IF EXISTS module_gate ON public.purchase_orders;
+DROP POLICY IF EXISTS module_gate ON public.supplier_contracts;
+DROP POLICY IF EXISTS module_gate ON public.financial_reports;
+DROP POLICY IF EXISTS module_gate ON public.budget_plans;
+DROP POLICY IF EXISTS module_gate ON public.inventory_analytics_snapshots;
+DROP FUNCTION IF EXISTS public.is_module_enabled(text);

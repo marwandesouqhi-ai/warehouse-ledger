@@ -61,6 +61,7 @@ import {
     pushMovementToGoogleSheet,
 } from '../lib/googleSheetsRealtimeSync'
 import { notify } from '../lib/dialogs'
+import { ModulesManager } from '../components/ModulesManager'
 
 type SettingsPageProps = {
     settings: AppSettings
@@ -913,6 +914,8 @@ export default function SettingsPage({ settings, darkMode, session, onSave, onTo
                         <span>{darkMode ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'}</span>
                     </button>
                 </section>
+
+                <ModulesManager session={session} />
 
                 {/* System Backup Section (Strictly System Admin only) */}
                 {isSystemAdmin && (
