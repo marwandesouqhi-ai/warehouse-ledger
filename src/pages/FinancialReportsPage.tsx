@@ -78,7 +78,18 @@ export default function FinancialReportsPage({ session, currency = 'EGP' }: Fina
   }
 
   useEffect(() => {
-    void loadData()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchFinancialReports()
+        if (!cancelled) setReports(data)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const filteredReports = useMemo(() => {

@@ -75,7 +75,7 @@ export default function PurchasesPage({
   const [searchTerm, setSearchTerm] = useState(globalSearchTerm)
   const [sortOption, setSortOption] = useState<'date-desc' | 'date-asc' | 'item-asc' | 'val-desc' | 'qty-desc' | 'supplier-asc'>('date-desc')
   const [pageSize, setPageSize] = useState<number>(15)
-  const [currentPage, setCurrentPage] = useState<number>(1)
+  const [requestedPage, setCurrentPage] = useState<number>(1)
   const [staffFilter, setStaffFilter] = useState<string>('all')
   const [addSuccessMessage, setAddSuccessMessage] = useState('')
 
@@ -104,11 +104,11 @@ export default function PurchasesPage({
     return suppliersList.find((s) => s.name.trim() === formFrom.trim())
   }, [formFrom, suppliersList])
 
-  useEffect(() => {
-    if (globalSearchTerm) {
-      setSearchTerm(globalSearchTerm)
-    }
-  }, [globalSearchTerm])
+  const [seenGlobalSearch, setSeenGlobalSearch] = useState(globalSearchTerm)
+  if (globalSearchTerm !== seenGlobalSearch) {
+    setSeenGlobalSearch(globalSearchTerm)
+    if (globalSearchTerm) setSearchTerm(globalSearchTerm)
+  }
 
   // Filter only inward/purchases movements at display time (qty_in > 0)
   const purchases = useMemo(() => {
@@ -215,19 +215,20 @@ export default function PurchasesPage({
 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(sortedPurchases.length / pageSize))
+  // Requirement #23: the page in use is always clamped to the available range (result count / page size can shrink).
+  const currentPage = Math.max(1, Math.min(requestedPage, totalPages))
   const paginatedPurchases = useMemo(() => {
     const start = (currentPage - 1) * pageSize
     return sortedPurchases.slice(start, start + pageSize)
   }, [sortedPurchases, currentPage, pageSize])
 
-  // Requirement #23: Clamp currentPage when result count or pageSize changes
-  useEffect(() => {
-    setCurrentPage((curr) => Math.max(1, Math.min(curr, totalPages)))
-  }, [totalPages])
-
-  useEffect(() => {
+  // Back to the first page whenever sorting or a filter changes (adjusted during render, not in an effect).
+  const pagingKey = `${sortOption}|${searchTerm}|${staffFilter}`
+  const [seenPagingKey, setSeenPagingKey] = useState(pagingKey)
+  if (pagingKey !== seenPagingKey) {
+    setSeenPagingKey(pagingKey)
     setCurrentPage(1)
-  }, [sortOption, searchTerm, staffFilter])
+  }
 
   async function handleExportExcel() {
     const XLSX = await import('xlsx')
@@ -777,7 +778,7 @@ export default function PurchasesPage({
                   type="button"
                   className="pagination-btn"
                   disabled={currentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                 >
                   <ArrowRight size={14} /> السابق
                 </button>
@@ -788,7 +789,7 @@ export default function PurchasesPage({
                   type="button"
                   className="pagination-btn"
                   disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                 >
                   التالي <ArrowRight size={14} className="icon-flip-rtl" />
                 </button>

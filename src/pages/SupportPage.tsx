@@ -150,7 +150,18 @@ export default function SupportPage({ session }: SupportPageProps) {
   }
 
   useEffect(() => {
-    void loadTickets()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchSupportTickets(session)
+        if (!cancelled) setTickets(data)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [session])
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {

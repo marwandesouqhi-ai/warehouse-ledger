@@ -452,14 +452,17 @@ export default function SettingsPage({ settings, darkMode, session, onSave, onTo
         }
     }
 
-    useEffect(() => {
+    // Follow the saved settings when they change (adjusted during render, not in an effect).
+    const [seenSettings, setSeenSettings] = useState(settings)
+    if (settings !== seenSettings) {
+        setSeenSettings(settings)
         setDraft(settings)
         if (settings.logoUrl && !settings.logoDataUrl) {
             setLogoMode('url')
         } else if (settings.logoDataUrl) {
             setLogoMode('file')
         }
-    }, [settings])
+    }
 
     const logoPreview = logoMode === 'file' ? draft.logoDataUrl : draft.logoUrl
     const hasSelectedLogo = Boolean(logoPreview?.trim())

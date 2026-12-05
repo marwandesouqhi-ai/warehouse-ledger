@@ -51,7 +51,18 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
   }
 
   useEffect(() => {
-    void loadNotifications()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchNotifications()
+        if (!cancelled) setNotifications(data)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const [pushState, setPushState] = useState<PushState>('unsupported')

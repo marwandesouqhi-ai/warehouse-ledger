@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
     CheckCircle2,
@@ -62,6 +62,24 @@ type AuthPageProps = {
     requireCurrentPasswordChange?: boolean
 }
 
+/** User-facing message for an auth error carried in the URL hash or query string ('' when there is none). */
+function readAuthErrorFromUrl(): string {
+    if (typeof window === 'undefined') return ''
+    const hash = window.location.hash || ''
+    const search = window.location.search || ''
+    if (!hash.includes('error=') && !search.includes('error=')) return ''
+    const raw = hash.includes('error=') ? hash.replace(/^#/, '') : search.replace(/^\?/, '')
+    const params = new URLSearchParams(raw)
+    const code = params.get('error_code') || ''
+    const desc = (params.get('error_description') || params.get('error') || '').toLowerCase()
+    if (code === 'otp_expired' || desc.includes('expired') || desc.includes('invalid')) {
+        return '⚠️ رابط تفعيل الحساب أو استعادة كلمة المرور غير صالح أو انتهت صلاحيته (الروابط صالحة للاستخدام لمرة واحدة فقط). إذا كنت بحاجة لرابط جديد، يمكنك طلبه مجدداً.'
+    }
+    if (code === 'access_denied' || desc.includes('denied')) return 'تم رفض طلب المصادقة أو إلغاؤه.'
+    if (code || desc) return 'تعذر إتمام عملية المصادقة عبر الرابط. يرجى المحاولة مرة أخرى أو طلب رابط جديد.'
+    return ''
+}
+
 export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settings, requireCurrentPasswordChange = false }: AuthPageProps) {
     const [mode, setMode] = useState<AuthMode>(initialMode)
     const [username, setUsername] = useState('')
@@ -71,36 +89,24 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmPassword, setShowConfirmPassword] = useState(false)
     const [activeUserEmail, setActiveUserEmail] = useState('')
-    const [error, setError] = useState('')
+    const [error, setError] = useState(readAuthErrorFromUrl)
     const [notice, setNotice] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     // Invite profile state
     const [urlEmail] = useState<string>(getEmailFromUrl)
     const [inviteProfile, setInviteProfile] = useState<InviteProfile | null>(null)
-    const [isLoadingProfile, setIsLoadingProfile] = useState(false)
+    const [isLoadingProfile, setIsLoadingProfile] = useState(initialMode === 'activateAccount' && Boolean(supabase))
     const [profileLoadError, setProfileLoadError] = useState('')
 
     const isConfigured = Boolean(supabase && isSupabaseConfigured())
 
-    // Check for errors returned in the URL hash or query string
+    // The URL error was read into the initial state above; clean the URL so back/refresh doesn't re-trigger it.
     useEffect(() => {
         if (typeof window === 'undefined') return
         const hash = window.location.hash || ''
         const search = window.location.search || ''
         if (hash.includes('error=') || search.includes('error=')) {
-            const raw = hash.includes('error=') ? hash.replace(/^#/, '') : search.replace(/^\?/, '')
-            const params = new URLSearchParams(raw)
-            const code = params.get('error_code') || ''
-            const desc = (params.get('error_description') || params.get('error') || '').toLowerCase()
-            if (code === 'otp_expired' || desc.includes('expired') || desc.includes('invalid')) {
-                setError('⚠️ رابط تفعيل الحساب أو استعادة كلمة المرور غير صالح أو انتهت صلاحيته (الروابط صالحة للاستخدام لمرة واحدة فقط). إذا كنت بحاجة لرابط جديد، يمكنك طلبه مجدداً.')
-            } else if (code === 'access_denied' || desc.includes('denied')) {
-                setError('تم رفض طلب المصادقة أو إلغاؤه.')
-            } else if (code || desc) {
-                setError('تعذر إتمام عملية المصادقة عبر الرابط. يرجى المحاولة مرة أخرى أو طلب رابط جديد.')
-            }
-            // Clean URL hash so back/refresh doesn't re-trigger error state
             window.history.replaceState(null, '', window.location.pathname)
         }
     }, [])
@@ -127,10 +133,9 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
         }
     }, [mode])
 
-    const loadInviteProfile = (fallbackEmail?: string) => {
+    // Fetches the invite profile. It sets no state before the request resolves, so it is safe to start from an effect.
+    const fetchInviteProfile = useCallback((fallbackEmail?: string) => {
         if (!supabase) return
-        setIsLoadingProfile(true)
-        setProfileLoadError('')
         let targetEmail = fallbackEmail || urlEmail || getEmailFromUrl()
         if (targetEmail.includes('#')) targetEmail = targetEmail.split('#')[0]
         if (targetEmail.includes('?')) targetEmail = targetEmail.split('?')[0]
@@ -154,6 +159,24 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
             .finally(() => {
                 setIsLoadingProfile(false)
             })
+    }, [urlEmail])
+
+    // Reload from an event (button, auth callback): show the loading state first.
+    const loadInviteProfile = (fallbackEmail?: string) => {
+        if (!supabase) return
+        setIsLoadingProfile(true)
+        setProfileLoadError('')
+        fetchInviteProfile(fallbackEmail)
+    }
+
+    // Entering activateAccount mode shows the loading state until the first fetch resolves.
+    const [seenMode, setSeenMode] = useState(mode)
+    if (mode !== seenMode) {
+        setSeenMode(mode)
+        if (mode === 'activateAccount' && supabase) {
+            setIsLoadingProfile(true)
+            setProfileLoadError('')
+        }
     }
 
     // Load invite profile when in activateAccount mode
@@ -170,7 +193,7 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                     if (access_token && refresh_token) {
                         void supabase.auth.setSession({ access_token, refresh_token }).then(({ data }) => {
                             if (data.session?.user?.email) {
-                                loadInviteProfile(data.session.user.email)
+                                fetchInviteProfile(data.session.user.email)
                             }
                         })
                     }
@@ -179,13 +202,13 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                 }
             }
 
-            loadInviteProfile()
+            fetchInviteProfile()
 
             // Also listen to onAuthStateChange in case session tokens in hash are resolved shortly after mount
             const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
                 if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'PASSWORD_RECOVERY') {
                     if (newSession?.user) {
-                        loadInviteProfile(newSession.user.email)
+                        fetchInviteProfile(newSession.user.email)
                     }
                 }
             })
@@ -194,7 +217,7 @@ export default function AuthPage({ initialMode = 'signIn', onPasswordSet, settin
                 subscription.unsubscribe()
             }
         }
-    }, [mode])
+    }, [mode, fetchInviteProfile])
 
     const passwordValidation = mode === 'activateAccount' && password
         ? validateChosenPassword(password)

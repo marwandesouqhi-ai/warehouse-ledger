@@ -78,7 +78,18 @@ export default function AssetHistoryPage({ session }: AssetHistoryPageProps) {
   }
 
   useEffect(() => {
-    void loadData()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchAssetMovements()
+        if (!cancelled) setMovements(data)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const filteredMovements = useMemo(() => {

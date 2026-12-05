@@ -174,9 +174,24 @@ export default function UsersPage({ session }: UsersPageProps) {
     }
 
     useEffect(() => {
-        void reloadUsers()
-        window.addEventListener('local-users-changed', reloadUsers)
-        return () => window.removeEventListener('local-users-changed', reloadUsers)
+        let cancelled = false
+        // First load: the loading flag already starts as true, so no state is set before the request resolves.
+        void (async () => {
+            try {
+                const syncedUsers = await syncUsersWithCloud()
+                if (!cancelled) setLocalUsers(syncedUsers)
+            } catch (err) {
+                if (!cancelled) setActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'تعذر تحميل المستخدمين من الخادم.' })
+            } finally {
+                if (!cancelled) setRequestsLoading(false)
+            }
+        })()
+        const onUsersChanged = () => { void reloadUsers() }
+        window.addEventListener('local-users-changed', onUsersChanged)
+        return () => {
+            cancelled = true
+            window.removeEventListener('local-users-changed', onUsersChanged)
+        }
     }, [])
 
     async function handleInviteUser(e: React.FormEvent) {

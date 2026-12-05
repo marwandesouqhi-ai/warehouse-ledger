@@ -102,7 +102,18 @@ export default function DisbursementRequestsPage({ session }: DisbursementReques
   }
 
   useEffect(() => {
-    void loadData()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchDisbursementRequests()
+        if (!cancelled) setRequests(data)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const filteredRequests = useMemo(() => {

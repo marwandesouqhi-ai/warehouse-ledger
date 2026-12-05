@@ -150,11 +150,11 @@ export default function ReportsPage({
     propCustodyItems && propCustodyItems.length > 0 ? propCustodyItems : loadCustodyItems()
   )
 
-  useEffect(() => {
-    if (propCustodyItems && propCustodyItems.length > 0) {
-      setItems(propCustodyItems)
-    }
-  }, [propCustodyItems])
+  const [seenCustodyItems, setSeenCustodyItems] = useState(propCustodyItems)
+  if (propCustodyItems !== seenCustodyItems) {
+    setSeenCustodyItems(propCustodyItems)
+    if (propCustodyItems && propCustodyItems.length > 0) setItems(propCustodyItems)
+  }
   const [selectedWarehouseForPrint, setSelectedWarehouseForPrint] = useState<WarehouseDefinition>(WAREHOUSES[0])
   const [isPermitModalOpen, setIsPermitModalOpen] = useState(false)
   const [isSettlementModalOpen, setIsSettlementModalOpen] = useState(false)

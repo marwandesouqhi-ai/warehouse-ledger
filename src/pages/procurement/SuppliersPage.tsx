@@ -77,7 +77,20 @@ export default function SuppliersPage({ session }: SuppliersPageProps) {
   }
 
   useEffect(() => {
-    void loadData()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchSupplierStatsList()
+        if (!cancelled) setSuppliers(data)
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات الموردين من السحابة.')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // Categories list derived from current suppliers
@@ -132,9 +145,13 @@ export default function SuppliersPage({ session }: SuppliersPageProps) {
 
   const totalPages = Math.max(1, Math.ceil(filteredSuppliers.length / pageSize))
 
-  useEffect(() => {
+  // Back to the first page whenever a filter changes (adjusted during render, not in an effect).
+  const filterKey = `${statusFilter}|${categoryFilter}|${searchTerm}`
+  const [seenFilterKey, setSeenFilterKey] = useState(filterKey)
+  if (filterKey !== seenFilterKey) {
+    setSeenFilterKey(filterKey)
     setCurrentPage(1)
-  }, [statusFilter, categoryFilter, searchTerm])
+  }
 
   function resetForm() {
     setFormName('')

@@ -89,7 +89,18 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
   }
 
   useEffect(() => {
-    void loadData()
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchBudgetPlans(fiscalYear)
+        if (!cancelled) setPlans(data)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [fiscalYear])
 
   const filteredPlans = useMemo(() => {
@@ -211,7 +222,10 @@ export default function BudgetPage({ session, currency = 'EGP' }: BudgetPageProp
           {/* Year selector */}
           <select
             value={fiscalYear}
-            onChange={(e) => setFiscalYear(Number(e.target.value))}
+            onChange={(e) => {
+              setIsLoading(true)
+              setFiscalYear(Number(e.target.value))
+            }}
             aria-label="السنة المالية" className="p-2 border rounded font-bold text-primary bg-background"
           >
             <option value={2024}>السنة المالية 2024</option>

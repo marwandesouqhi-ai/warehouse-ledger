@@ -40,7 +40,13 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
     const [dateTo, setDateTo] = useState('')
     const PAGE_SIZE = 50
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-    useEffect(() => { setVisibleCount(PAGE_SIZE) }, [searchTerm, filterType, filterSeverity, filterUser, dateFrom, dateTo])
+    // Back to the first page of results whenever a filter changes (adjusted during render, not in an effect).
+    const filterKey = [searchTerm, filterType, filterSeverity, filterUser, dateFrom, dateTo].join('|')
+    const [seenFilterKey, setSeenFilterKey] = useState(filterKey)
+    if (filterKey !== seenFilterKey) {
+        setSeenFilterKey(filterKey)
+        setVisibleCount(PAGE_SIZE)
+    }
 
     const loadLogs = useCallback(async () => {
         if (!isSystemAdmin) return
@@ -58,7 +64,18 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
 
     useEffect(() => {
         if (!isSystemAdmin) return
-        void loadLogs()
+        let cancelled = false
+        // First load: `loading` already starts as true, so nothing is set before the request resolves.
+        void (async () => {
+            try {
+                const data = await fetchAuditLogs(1000)
+                if (!cancelled) setLogs(data)
+            } catch (caughtError) {
+                if (!cancelled) setError(caughtError instanceof Error ? caughtError.message : 'تعذر تحميل سجل العمليات.')
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        })()
 
         // 1. استماع فوري لأي أحداث داخلية متزامنة في نفس اللحظة
         const handleLogChange = () => {
@@ -86,6 +103,7 @@ export default function AuditLogPage({ session }: AuditLogPageProps) {
         }
 
         return () => {
+            cancelled = true
             window.removeEventListener('audit-logs-changed', handleLogChange)
             if (channel && supabase) {
                 supabase.removeChannel(channel)

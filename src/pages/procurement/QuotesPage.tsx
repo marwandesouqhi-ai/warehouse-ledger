@@ -63,7 +63,8 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [loading, setLoading] = useState<boolean>(true)
-  const [quotesLoading, setQuotesLoading] = useState<boolean>(false)
+  const [quotesFor, setQuotesFor] = useState<string>('')
+  const quotesLoading = Boolean(selectedRequestId) && quotesFor !== selectedRequestId
   const [error, setError] = useState<string>('')
   const [successMessage, setSuccessMessage] = useState<string>('')
 
@@ -248,23 +249,51 @@ export default function QuotesPage({ session, currency }: QuotesPageProps) {
   }
 
   useEffect(() => {
-    void loadInitialData()
+    let cancelled = false
+    void (async () => {
+      try {
+        const [reqList, supList, poList] = await Promise.all([
+          fetchPurchaseRequests(),
+          fetchActiveSuppliers(),
+          fetchPurchaseOrders(),
+        ])
+        if (cancelled) return
+        setRequests(reqList)
+        setSuppliers(supList)
+        setPurchaseOrders(poList)
+        // Auto-select first approved or pending request if available
+        if (reqList.length > 0) {
+          const preferred = reqList.find((r) => r.status === 'approved') || reqList[0]
+          setSelectedRequestId((current) => current || preferred.id)
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات العروض وأوامر الشراء.')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
-  // Load quotes whenever selectedRequestId changes
+  // Load quotes whenever selectedRequestId changes. "Loading" = the quotes on screen are not yet for the selected request.
   useEffect(() => {
-    if (!selectedRequestId) {
-      setQuotes([])
-      return
-    }
-
-    setQuotesLoading(true)
+    if (!selectedRequestId) return
+    let cancelled = false
     void fetchSupplierQuotes(selectedRequestId)
-      .then((data) => setQuotes(data))
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'تعذر تحميل عروض الأسعار لهذا الطلب.')
+      .then((data) => {
+        if (!cancelled) setQuotes(data)
       })
-      .finally(() => setQuotesLoading(false))
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'تعذر تحميل عروض الأسعار لهذا الطلب.')
+      })
+      .finally(() => {
+        if (!cancelled) setQuotesFor(selectedRequestId)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [selectedRequestId])
 
   const selectedRequest = useMemo(() => {

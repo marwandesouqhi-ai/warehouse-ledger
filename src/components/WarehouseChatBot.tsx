@@ -130,16 +130,30 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
   }, [])
 
   // Chat conversation state
-  const [messages, setMessages] = useState<Message[]>([])
-  const [inputText, setInputText] = useState('')
-  const [isTyping, setIsTyping] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-
   const userName =
     session?.user?.user_metadata?.displayName ||
     session?.user?.user_metadata?.name ||
     session?.user?.email?.split('@')[0] ||
     'عزيزي الموظف'
+
+  // The conversation starts with the welcome message (a reset replaces it with its own).
+  const [messages, setMessages] = useState<Message[]>(() => [
+    {
+      id: 'welcome-1',
+      sender: 'bot',
+      text: `مرحباً بك يا ${userName} في المساعد الذكي لإدارة مخازن وتوريدات جامعة الزقازيق الأهلية 🎓\n\nأنا متزامن لحظياً مع قاعدة البيانات ولدي اطلاع كامل على أرصدة المخازن الـ 8، طلبات الصرف، عقود الموردين، والميزانيات.\n\nيمكنك السؤال عن أي صنف، طلب صرف، أو إجراء مخزني، أو تكبير التابة لرؤية لوحة المزامنة الحية!`,
+      timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
+      suggestedPrompts: [
+        'ما هي مخازن وكليات الجامعة وأرصدتها الحالية؟',
+        'هل يوجد لابتوب أو أجهزة حاسب بالمخازن؟',
+        'ما هي طلبات الصرف المعلقة الآن؟',
+        'كيف أقدم طلب صرف داخلي؟',
+      ],
+    },
+  ])
+  const [inputText, setInputText] = useState('')
+  const [isTyping, setIsTyping] = useState(false)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // Load live DB context
   const loadFreshContext = useCallback(async () => {
@@ -155,31 +169,30 @@ function AdminWarehouseChatBot({ session }: WarehouseChatBotProps) {
   }, [])
 
   // Initial setup and context loading
+  // Opening the panel shows the refreshing state at once (adjusted during render) and loads the live context.
+  const [seenOpen, setSeenOpen] = useState(isOpen)
+  if (isOpen !== seenOpen) {
+    setSeenOpen(isOpen)
+    if (isOpen) setIsRefreshingLive(true)
+  }
   useEffect(() => {
-    if (isOpen) {
-      loadFreshContext()
+    if (!isOpen) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const ctx = await getLiveWarehouseContext()
+        if (!cancelled) setLiveContext(ctx)
+      } catch (err) {
+        console.error('Failed to load live context for chatbot:', err)
+      } finally {
+        if (!cancelled) setIsRefreshingLive(false)
+      }
+    })()
+    return () => {
+      cancelled = true
     }
-  }, [isOpen, loadFreshContext])
+  }, [isOpen])
 
-  // Initial welcome message
-  useEffect(() => {
-    if (messages.length === 0) {
-      setMessages([
-        {
-          id: 'welcome-1',
-          sender: 'bot',
-          text: `مرحباً بك يا ${userName} في المساعد الذكي لإدارة مخازن وتوريدات جامعة الزقازيق الأهلية 🎓\n\nأنا متزامن لحظياً مع قاعدة البيانات ولدي اطلاع كامل على أرصدة المخازن الـ 8، طلبات الصرف، عقود الموردين، والميزانيات.\n\nيمكنك السؤال عن أي صنف، طلب صرف، أو إجراء مخزني، أو تكبير التابة لرؤية لوحة المزامنة الحية!`,
-          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
-          suggestedPrompts: [
-            'ما هي مخازن وكليات الجامعة وأرصدتها الحالية؟',
-            'هل يوجد لابتوب أو أجهزة حاسب بالمخازن؟',
-            'ما هي طلبات الصرف المعلقة الآن؟',
-            'كيف أقدم طلب صرف داخلي؟',
-          ],
-        },
-      ])
-    }
-  }, [userName, messages.length])
 
   // Auto-scroll on new message
   useEffect(() => {
